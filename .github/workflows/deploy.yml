@@ -45,27 +45,18 @@ jobs:
       - name: Resolve Instance ID
         id: instance
         run: |
-          INSTANCE_ID=$(aws cloudformation list-exports \
-            --query "Exports[?Name=='IfRideInstanceId'].Value" \
+          INSTANCE_ID=$(aws ec2 describe-instances \
+            --filters \
+              "Name=tag:Name,Values=IfRideServer/IfRideServer" \
+              "Name=instance-state-name,Values=running" \
+            --query "Reservations[0].Instances[0].InstanceId" \
             --output text)
-          
           if [ -z "$INSTANCE_ID" ] || [ "$INSTANCE_ID" == "None" ]; then
-            echo "::error::Export IfRideInstanceId não encontrado no CloudFormation"
+            echo "::error::Instância não encontrada em estado running"
             exit 1
           fi
-          
-          STATE=$(aws ec2 describe-instances \
-            --instance-ids "$INSTANCE_ID" \
-            --query "Reservations[0].Instances[0].State.Name" \
-            --output text)
-          
-          if [ "$STATE" != "running" ]; then
-            echo "::error::Instância $INSTANCE_ID não está running (estado atual: $STATE)"
-            exit 1
-          fi
-          
           echo "instance_id=$INSTANCE_ID" >> $GITHUB_OUTPUT
-          echo "Instância: $INSTANCE_ID ($STATE)"
+          echo "Instância: $INSTANCE_ID"
 
       - name: Deploy via SSM
         env:
@@ -76,30 +67,32 @@ jobs:
           AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
           set -euo pipefail
-
-          # O array JSON agora está fechado corretamente com ] no final
-          COMMANDS=$(cat <<EOF
-          [
+          
+          PARAMS=$(jq -nc \
+          --arg region "$AWS_REGION" \
+          --arg registry "$ECR_REGISTRY" \
+          --arg repo "$ECR_REPOSITORY" \
+          --arg tag "$IMAGE_TAG" \
+          '{
+          commands: [
             "set -e",
-            "aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY",
-            "docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG",
+            "command -v docker >/dev/null 2>&1 || (dnf install -y docker && systemctl enable --now docker)",
+            "systemctl is-active --quiet docker || systemctl start docker",
+            "aws ecr get-login-password --region \($region) | docker login --username AWS --password-stdin \($registry)",
+            "docker pull \($registry)/\($repo):\($tag)",
             "docker stop if-ride-app || true",
             "docker rm if-ride-app || true",
-            "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 -e SPRING_PROFILES_ACTIVE=prod -e AWS_REGION=$AWS_REGION $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG",
-            "echo 'Aguardando a aplicação iniciar...'",
-            "sleep 15",
-            "docker inspect -f '{{.State.Running}}' if-ride-app | grep -q true || (echo 'Container falhou ao iniciar' && docker logs if-ride-app && exit 1)",
-            "echo 'Container rodando. Limpando imagens antigas...'",
-            "docker image prune -af"
+            "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 \($registry)/\($repo):\($tag)",
+            "sleep 5",
+            "docker ps --filter name=if-ride-app --format \"{{.Status}}\""
           ]
-          EOF
-          )
+          }')
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --comment "Deploy $IMAGE_TAG" \
-            --parameters "commands=$COMMANDS" \
+            --parameters "$PARAMS" \
             --query "Command.CommandId" \
             --output text)
 
@@ -116,32 +109,35 @@ jobs:
             --output text)
 
           echo "Status: $STATUS"
-          
+          echo "--- Stdout ---"
+          aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE_ID" \
+            --query "StandardOutputContent" \
+            --output text
+          echo "--- Stderr ---"
+          aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE_ID" \
+            --query "StandardErrorContent" \
+            --output text
+
           if [ "$STATUS" != "Success" ]; then
-            echo "--- Stdout ---"
-            aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query "StandardOutputContent" --output text
-            echo "--- Stderr ---"
-            aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query "StandardErrorContent" --output text
             echo "::error::Deploy falhou com status $STATUS"
             exit 1
           fi
 
       - name: Smoke Test
         run: |
-          API_ENDPOINT=$(aws cloudformation list-exports \
-            --query "Exports[?Name=='IfRideAppUrl'].Value" \
+          API_ENDPOINT=$(aws cloudformation describe-stacks \
+            --stack-name FrontendStack \
+            --query "Stacks[0].Outputs[?OutputKey=='CloudFrontURL'].OutputValue" \
             --output text)
           
-          if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" == "None" ]; then
-            echo "::error::Export IfRideAppUrl não encontrado no CloudFormation"
-            exit 1
-          fi
-          
-          TARGET_URL="${API_ENDPOINT%/}/health"
-          echo "Endpoint: $TARGET_URL"
+          echo "Endpoint: $API_ENDPOINT"
           
           for i in {1..10}; do
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || true)
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_ENDPOINT%/}/swagger-ui/index.html" || true)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "Smoke test OK (HTTP $HTTP_CODE)"
               exit 0

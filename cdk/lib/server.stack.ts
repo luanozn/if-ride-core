@@ -114,11 +114,9 @@ export class ServerStack extends Stack {
         ecrRepo!.grantPull(instance)
 
         instance.addUserData(
-            'sudo dnf update -y',
-            'sudo dnf install -y docker',
-            'sudo systemctl start docker',
-            'sudo systemctl enable docker',
-            'sudo usermod -aG docker ec2-user'
+            'dnf install -y docker',
+            'systemctl enable --now docker',
+            'usermod -aG docker ec2-user'
         );
 
         this.instance = instance;

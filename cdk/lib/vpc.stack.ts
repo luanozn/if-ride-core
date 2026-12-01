@@ -1,12 +1,18 @@
 import { Construct } from 'constructs';
 import {
-    IVpc,
-    SubnetType,
-    Vpc,
-    InstanceType,
+    AmazonLinuxCpuType,
+    GatewayVpcEndpointAwsService,
     InstanceClass,
+    InstanceSize,
+    InstanceType,
+    IVpc,
+    MachineImage,
     NatProvider,
-    GatewayVpcEndpointAwsService, InstanceSize
+    NatTrafficDirection,
+    Peer,
+    Port,
+    SubnetType, UserData,
+    Vpc,
 } from "aws-cdk-lib/aws-ec2";
 import { Stack } from "aws-cdk-lib";
 import { ConfigProps } from "./utils/config-props";
@@ -17,9 +23,16 @@ export class VpcStack extends Stack {
     constructor(scope: Construct, id: string, props: ConfigProps) {
         super(scope, id, props);
 
+        const natUserData = UserData.forLinux();
+        natUserData.addCommands('echo "Bootstrap NAT t4g.micro"');
+
         const natProvider = NatProvider.instanceV2({
-            instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.NANO),
-            defaultAllowedTraffic: undefined,
+            instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MICRO),
+            machineImage: MachineImage.latestAmazonLinux2023({
+                cpuType: AmazonLinuxCpuType.ARM_64,
+            }),
+            defaultAllowedTraffic: NatTrafficDirection.OUTBOUND_ONLY,
+            userData: natUserData,
         });
 
         this.vpc = new Vpc(this, 'IfRideVpc', {
@@ -44,6 +57,12 @@ export class VpcStack extends Stack {
                 },
             ],
         });
+
+        natProvider.connections.allowFrom(
+            Peer.ipv4(this.vpc.vpcCidrBlock),
+            Port.allTraffic(),
+            'Permitir trafego de saida das subnets privadas pela NAT Instance'
+        );
 
         this.vpc.addGatewayEndpoint('S3Endpoint', {
             service: GatewayVpcEndpointAwsService.S3,
