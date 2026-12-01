@@ -107,7 +107,7 @@ export class ServerStack extends Stack {
             securityGroup: securityGroup,
             role: ec2Role,
             vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
-            requireImdsv2: true,
+            httpTokens: ec2.HttpTokens.REQUIRED,
             httpPutResponseHopLimit: 2,
         });
 
