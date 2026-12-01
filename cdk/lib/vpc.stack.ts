@@ -24,7 +24,17 @@ export class VpcStack extends Stack {
         super(scope, id, props);
 
         const natUserData = UserData.forLinux();
-        natUserData.addCommands('echo "Bootstrap NAT t4g.micro"');
+        natUserData.addCommands(
+            'dnf install -y iptables-services',
+            'systemctl enable --now iptables',
+            'echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/99-nat.conf',
+            'sysctl --system',
+            'iptables -F',
+            'iptables -t nat -F',
+            'IFACE=$(ip route | awk \'/default/ {print $5; exit}\')',
+            'iptables -t nat -A POSTROUTING -o "$IFACE" -j MASQUERADE',
+            'service iptables save'
+        );
 
         const natProvider = NatProvider.instanceV2({
             instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MICRO),
