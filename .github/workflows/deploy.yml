@@ -67,24 +67,32 @@ jobs:
           AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
           set -euo pipefail
-
-          COMMANDS=$(cat <<EOF
-          ["set -e",
-           "aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY",
-           "docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG",
-           "docker stop if-ride-app || true",
-           "docker rm if-ride-app || true",
-           "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG",
-           "sleep 5",
-           "docker ps --filter name=if-ride-app --format '{{.Status}}'"]
-          EOF
-          )
+          
+          PARAMS=$(jq -nc \
+          --arg region "$AWS_REGION" \
+          --arg registry "$ECR_REGISTRY" \
+          --arg repo "$ECR_REPOSITORY" \
+          --arg tag "$IMAGE_TAG" \
+          '{
+          commands: [
+            "set -e",
+            "command -v docker >/dev/null 2>&1 || (dnf install -y docker && systemctl enable --now docker)",
+            "systemctl is-active --quiet docker || systemctl start docker",
+            "aws ecr get-login-password --region \($region) | docker login --username AWS --password-stdin \($registry)",
+            "docker pull \($registry)/\($repo):\($tag)",
+            "docker stop if-ride-app || true",
+            "docker rm if-ride-app || true",
+            "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 \($registry)/\($repo):\($tag)",
+            "sleep 5",
+            "docker ps --filter name=if-ride-app --format \"{{.Status}}\""
+          ]
+          }')
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --comment "Deploy $IMAGE_TAG" \
-            --parameters "commands=$COMMANDS" \
+            --parameters "$PARAMS" \
             --query "Command.CommandId" \
             --output text)
 
@@ -122,14 +130,14 @@ jobs:
       - name: Smoke Test
         run: |
           API_ENDPOINT=$(aws cloudformation describe-stacks \
-            --stack-name IfRideGateway \
-            --query "Stacks[0].Outputs[?OutputKey=='IfRideApiEndpoint0A263F8C'].OutputValue" \
+            --stack-name FrontendStack \
+            --query "Stacks[0].Outputs[?OutputKey=='CloudFrontURL'].OutputValue" \
             --output text)
-
+          
           echo "Endpoint: $API_ENDPOINT"
-
+          
           for i in {1..10}; do
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_ENDPOINT}swagger-ui/index.html" || true)
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_ENDPOINT%/}/swagger-ui/index.html" || true)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "Smoke test OK (HTTP $HTTP_CODE)"
               exit 0
@@ -137,6 +145,6 @@ jobs:
             echo "Tentativa $i: HTTP $HTTP_CODE, aguardando..."
             sleep 6
           done
-
+          
           echo "::error::Smoke test falhou após 10 tentativas"
           exit 1

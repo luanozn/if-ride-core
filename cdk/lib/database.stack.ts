@@ -51,7 +51,6 @@ export class DatabaseStack extends Stack {
             },
             securityGroups: [rdsSecurityGroup],
             allocatedStorage: 20,
-            maxAllocatedStorage: 20,
             databaseName: 'if_ride_db',
             credentials: Credentials.fromSecret(databaseSecret),
             removalPolicy: RemovalPolicy.DESTROY,
