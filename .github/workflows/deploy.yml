@@ -82,7 +82,7 @@ jobs:
             "docker pull \($registry)/\($repo):\($tag)",
             "docker stop if-ride-app || true",
             "docker rm if-ride-app || true",
-            "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 \($registry)/\($repo):\($tag)",
+            "docker run -d --name if-ride-app --restart unless-stopped -p 8080:8080 -e SPRING_PROFILES_ACTIVE=prod -e JAVA_TOOL_OPTIONS=\"-Xmx512m -Xms256m\" \($registry)/\($repo):\($tag)",            
             "sleep 5",
             "docker ps --filter name=if-ride-app --format \"{{.Status}}\""
           ]

@@ -14,6 +14,7 @@ import {Effect, ManagedPolicy, PolicyStatement, Role, ServicePrincipal} from "aw
 import {SSM_PREFIX} from "./utils/constants";
 import {EmailIdentity, Identity} from "aws-cdk-lib/aws-ses";
 import {Repository} from "aws-cdk-lib/aws-ecr";
+import {LogGroup, RetentionDays} from "aws-cdk-lib/aws-logs";
 
 export class ServerStack extends Stack {
     instance: IInstance;
@@ -118,6 +119,15 @@ export class ServerStack extends Stack {
             'systemctl enable --now docker',
             'usermod -aG docker ec2-user'
         );
+
+
+        const appLogGroup = new LogGroup(this, 'IfRideAppLogs', {
+            logGroupName: '/aws/ec2/if-ride-core',
+            retention: RetentionDays.ONE_WEEK,
+            removalPolicy: RemovalPolicy.DESTROY,
+        });
+
+        appLogGroup.grantWrite(ec2Role);
 
         this.instance = instance;
         this.securityGroup = securityGroup;
