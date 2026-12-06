@@ -15,6 +15,7 @@ import {SSM_PREFIX} from "./utils/constants";
 import {EmailIdentity, Identity} from "aws-cdk-lib/aws-ses";
 import {Repository} from "aws-cdk-lib/aws-ecr";
 import {LogGroup, RetentionDays} from "aws-cdk-lib/aws-logs";
+import {ParameterUtils} from "./utils/parameter-utils";
 
 export class ServerStack extends Stack {
     instance: IInstance;
@@ -70,6 +71,16 @@ export class ServerStack extends Stack {
             resources: [
                 `arn:aws:secretsmanager:${this.region}:${this.account}:secret:${SSM_PREFIX}/*`,
             ],
+        }));
+
+        ec2Role.addToPolicy(new PolicyStatement({
+            effect: Effect.ALLOW,
+            actions: [
+                'logs:CreateLogStream',
+                'logs:PutLogEvents',
+                'logs:DescribeLogStreams',
+            ],
+            resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:/aws/ec2/if-ride-core:*`],
         }));
 
         const emailIdentity = new EmailIdentity(this, 'IFGoianoIdentity', {
@@ -132,9 +143,11 @@ export class ServerStack extends Stack {
         this.instance = instance;
         this.securityGroup = securityGroup;
 
-        new CfnOutput(this, 'InstanceId', {
-            value: instance.instanceId,
-            exportName: 'IfRideInstanceId',
-        });
+        ParameterUtils.createParameter(
+            this,
+            'InstanceIdParam',
+            instance.instanceId,
+            'server/instance-id'
+        );
     }
 }
