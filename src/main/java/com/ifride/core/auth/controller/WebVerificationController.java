@@ -84,7 +84,7 @@ public class WebVerificationController {
                 HttpRequestUtils.getClientIp(request)
         );
         
-        var html = new ClassPathResource("auth/verification-resend.html")
+        var html = new ClassPathResource("auth/verification-resent.html")
                 .getContentAsString(StandardCharsets.UTF_8);
 
         return ResponseEntity.ok()

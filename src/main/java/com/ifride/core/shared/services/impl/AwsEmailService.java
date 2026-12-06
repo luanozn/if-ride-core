@@ -38,7 +38,7 @@ public class AwsEmailService implements EmailService {
     public void sendPasswordChangeEmail(String to, String token) {
         String resetUrl = cloudfrontUrl + "/v1/auth/reset-password?token=" + token;
 
-        String htmlBody = renderer.render("reset-password",
+        String htmlBody = renderer.render("reset-password-email",
                 Map.of("resetUrl", resetUrl));
 
         sendHtmlEmail(to, "Redefinição de Senha — IF Ride", htmlBody);
