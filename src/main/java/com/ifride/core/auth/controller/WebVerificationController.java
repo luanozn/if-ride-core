@@ -43,6 +43,8 @@ public class WebVerificationController {
     private final AuditLogService auditLogService;
     private final ChangePasswordTokenService changePasswordTokenService;
 
+    private static final String AUTH_TEMPLATE_PATH = "static/auth/";
+
 
     @Operation(
             summary = "Reenvia o e-mail de verificação (via formulário HTML)",
@@ -84,7 +86,7 @@ public class WebVerificationController {
                 HttpRequestUtils.getClientIp(request)
         );
         
-        var html = new ClassPathResource("auth/verification-resent.html")
+        var html = new ClassPathResource(AUTH_TEMPLATE_PATH + "verification-resent.html")
                 .getContentAsString(StandardCharsets.UTF_8);
 
         return ResponseEntity.ok()
@@ -146,17 +148,15 @@ public class WebVerificationController {
     public ResponseEntity<String> showResetPasswordPage(
             @RequestParam(value = "token", required = false) String token) throws IOException {
 
-        boolean validToken = changePasswordTokenService.isValid(TokenType.PASSWORD_CHANGE, token);
+        boolean valid = changePasswordTokenService.isValid(TokenType.PASSWORD_CHANGE, token);
+        String file = valid ? "reset-password.html" : "reset-password-error.html";
 
-        String file = validToken ? "reset-password.html" : "reset-password-error.html";
-        var html = new ClassPathResource("auth/" + file)
+        var html = new ClassPathResource(AUTH_TEMPLATE_PATH + file)
                 .getContentAsString(StandardCharsets.UTF_8);
-
-        log.info("GET /v1/auth/reset-password — token {} — servindo {}",
-                validToken ? "válido" : "inválido/ausente", file);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
+                .header("Cache-Control", "no-store")   // token na URL → não cachear
                 .body(html);
     }
 }
