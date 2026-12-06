@@ -36,7 +36,7 @@ public class AwsEmailService implements EmailService {
 
     @Override
     public void sendPasswordChangeEmail(String to, String token) {
-        String resetUrl = cloudfrontUrl + "/v1/auth/reset-password?token=" + token;
+        String resetUrl = cloudfrontUrl + "/v1/auth/reset-password-email?token=" + token;
 
         String htmlBody = renderer.render("reset-password-email",
                 Map.of("resetUrl", resetUrl));

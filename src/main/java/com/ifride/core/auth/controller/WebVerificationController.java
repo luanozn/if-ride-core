@@ -142,7 +142,7 @@ public class WebVerificationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "HTML do formulário (token válido) ou da página de erro (token inválido).")
     })
-    @GetMapping("/reset-password")
+    @GetMapping("/reset-password-email")
     public ResponseEntity<String> showResetPasswordPage(
             @RequestParam(value = "token", required = false) String token) throws IOException {
 
