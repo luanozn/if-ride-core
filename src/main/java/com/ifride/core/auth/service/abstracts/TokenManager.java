@@ -72,4 +72,16 @@ public abstract class TokenManager {
 
         return foundToken;
     }
+
+    public boolean isValid(TokenType type, String plainToken) {
+        if (plainToken == null || plainToken.isBlank()) {
+            return false;
+        }
+        try {
+            validateToken(type, plainToken);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 }

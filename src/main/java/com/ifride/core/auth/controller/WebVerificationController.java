@@ -2,6 +2,8 @@ package com.ifride.core.auth.controller;
 
 import com.ifride.core.auth.model.TooManyRequestsException;
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.enums.TokenType;
+import com.ifride.core.auth.service.ChangePasswordTokenService;
 import com.ifride.core.auth.service.EmailVerificationTokenService;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.shared.audit.enums.AuditAction;
@@ -39,6 +41,8 @@ public class WebVerificationController {
     private final EmailVerificationTokenService emailVerificationTokenService;
     private final UserService userService;
     private final AuditLogService auditLogService;
+    private final ChangePasswordTokenService changePasswordTokenService;
+
 
     @Operation(
             summary = "Reenvia o e-mail de verificação (via formulário HTML)",
@@ -119,10 +123,37 @@ public class WebVerificationController {
         }
     }
 
+    @Operation(
+            summary = "Exibe a tela de redefinição de senha (ou erro)",
+            description = """
+                Endpoint acionado pelo clique no link do e-mail de recuperação.
+                
+                **Regras de Negócio (RN):**
+                * Se o token for válido (existe, tipo `PASSWORD_CHANGE`, não expirado),
+                  retorna a tela `reset-password.html` com o formulário.
+                * Se o token for inválido ou estiver ausente, retorna a tela
+                  `reset-password-error.html`. O token **não é consumido** nesta etapa
+                  (apenas validado), permitindo que o usuário recarregue a página sem invalidá-lo.
+                
+                **Retorno:** HTML (`text/html`) com formulário ou tela de erro.
+                """,
+            security = @SecurityRequirement(name = "")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "HTML do formulário (token válido) ou da página de erro (token inválido).")
+    })
     @GetMapping("/reset-password")
-    public ResponseEntity<String> showResetPasswordPage() throws IOException {
-        var html = new ClassPathResource("auth/reset-password.html")
+    public ResponseEntity<String> showResetPasswordPage(
+            @RequestParam(value = "token", required = false) String token) throws IOException {
+
+        boolean validToken = changePasswordTokenService.isValid(TokenType.PASSWORD_CHANGE, token);
+
+        String file = validToken ? "reset-password.html" : "reset-password-error.html";
+        var html = new ClassPathResource("auth/" + file)
                 .getContentAsString(StandardCharsets.UTF_8);
+
+        log.info("GET /v1/auth/reset-password — token {} — servindo {}",
+                validToken ? "válido" : "inválido/ausente", file);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
