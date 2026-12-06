@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
@@ -87,6 +88,7 @@ class UserServiceTest {
         void shouldDeleteAccountSuccessfully() {
             String expectedEncryptedId = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3";
             given(crypto.encrypt(USER_ID)).willReturn(expectedEncryptedId);
+            given(repository.findById(any())).willReturn(Optional.of(user));
 
             userService.deleteAccount(user);
 

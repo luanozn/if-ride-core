@@ -6,7 +6,6 @@ import com.ifride.core.auth.model.mapper.UserMapper;
 import com.ifride.core.auth.repository.specs.UserSpecs;
 import com.ifride.core.auth.utils.UserValidator;
 import com.ifride.core.events.user.model.UserDeletedEvent;
-import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.repository.UserRepository;
@@ -50,7 +49,10 @@ public class UserService {
     }
 
     @Transactional
-    public void deleteAccount(User user) {
+    public void deleteAccount(User author) {
+        User user = repository.findById(author.getId())
+                .orElseThrow(() -> new NotFoundException("Usuário %s não encontrado", author.getId()));
+
         validator.validateDeletion(user);
 
         user.setEmail("deleted_" + user.getId() + "@ifride.com");
