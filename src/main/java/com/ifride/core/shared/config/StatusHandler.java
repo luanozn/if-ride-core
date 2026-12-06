@@ -8,9 +8,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.stream.Collectors;
 
 @Log4j2
 @ControllerAdvice
@@ -30,6 +33,24 @@ public class StatusHandler extends ResponseEntityExceptionHandler {
                         "A operação não pôde ser concluída porque o registro foi modificado por outra requisição.",
                         "Recarregue a página e tente novamente.",
                         HttpStatus.CONFLICT.value()
+                ));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    private ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        var fieldErrors = ex.getBindingResult().getFieldErrors();
+
+        String details = fieldErrors.stream()
+                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+
+        log.warn("Erro de validação: {}", details);
+
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(
+                        "Erro de validação nos dados enviados.",
+                        details,
+                        HttpStatus.BAD_REQUEST.value()
                 ));
     }
 
