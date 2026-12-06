@@ -1,9 +1,13 @@
 package com.ifride.core.shared.config;
 
 import com.ifride.core.shared.exceptions.api.ApiException;
+import jakarta.validation.constraints.NotNull;
+import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
@@ -11,6 +15,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.stream.Collectors;
@@ -33,24 +38,6 @@ public class StatusHandler extends ResponseEntityExceptionHandler {
                         "A operação não pôde ser concluída porque o registro foi modificado por outra requisição.",
                         "Recarregue a página e tente novamente.",
                         HttpStatus.CONFLICT.value()
-                ));
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    private ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
-        var fieldErrors = ex.getBindingResult().getFieldErrors();
-
-        String details = fieldErrors.stream()
-                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
-                .collect(Collectors.joining("; "));
-
-        log.warn("Erro de validação: {}", details);
-
-        return ResponseEntity.badRequest()
-                .body(new ErrorResponse(
-                        "Erro de validação nos dados enviados.",
-                        details,
-                        HttpStatus.BAD_REQUEST.value()
                 ));
     }
 
@@ -97,5 +84,25 @@ public class StatusHandler extends ResponseEntityExceptionHandler {
                         null,
                         HttpStatus.INTERNAL_SERVER_ERROR.value()
                 ));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+
+        String details = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+
+        ErrorResponse body = new ErrorResponse(
+                "Erro de validação nos dados enviados.",
+                details,
+                status.value()
+        );
+
+        return new ResponseEntity<>(body, headers, status);
     }
 }
