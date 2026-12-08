@@ -1,6 +1,7 @@
 package com.ifride.core.shared.services.impl;
 
 import com.ifride.core.shared.services.EmailService;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +16,7 @@ import software.amazon.awssdk.services.ses.model.*;
 @Profile("!it")
 public class AwsEmailService implements EmailService {
 
+    private final EmailTemplateRenderer renderer;
     private final SesClient emailClient;
 
     @Value("${aws.ses.email}")
@@ -24,28 +26,22 @@ public class AwsEmailService implements EmailService {
 
     @Override
     public void sendEmailVerificationEmail(String to, String token) {
-        String verificationUrl = cloudfrontUrl + "/v1/auth/verify-email?token=" + token;
-        String htmlBody = "<h1>Verifique seu e-mail</h1><p>Clique <a href=\"" + verificationUrl + "\">aqui</a> para validar sua conta no IF Ride.</p>";
+        String url = cloudfrontUrl + "/v1/auth/verify-email?token=" + token;
 
-        sendHtmlEmail(to, "Verificação de Conta - IF Ride", htmlBody);
+        String html = renderer.render("verify-email",
+                Map.of("verificationUrl", url));
+
+        sendHtmlEmail(to, "Confirme sua conta no IF Ride", html);
     }
 
     @Override
     public void sendPasswordChangeEmail(String to, String token) {
-        String resetUrl = cloudfrontUrl + "/v1/auth/reset-password?token=" + token;
+        String resetUrl = cloudfrontUrl + "/v1/auth/reset-password-email?token=" + token;
 
-        String htmlBody = """
-                <div style="font-family: sans-serif; text-align: center; padding: 20px;">
-                    <h1 style="color: #333;">Redefinição de Senha</h1>
-                    <p style="color: #555; font-size: 16px;">Recebemos uma solicitação para redefinir a senha da sua conta no IF Ride.</p>
-                    <p style="margin: 30px 0;">
-                        <a href="%s" style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Criar Nova Senha</a>
-                    </p>
-                    <p style="color: #888; font-size: 12px;">Este link expira em 1 hora. Se você não solicitou a alteração, ignore este e-mail.</p>
-                </div>
-                """.formatted(resetUrl);
+        String htmlBody = renderer.render("reset-password-email",
+                Map.of("resetUrl", resetUrl));
 
-        sendHtmlEmail(to, "Redefinição de Senha - IF Ride", htmlBody);
+        sendHtmlEmail(to, "Redefinição de Senha — IF Ride", htmlBody);
     }
 
     @Override

@@ -53,7 +53,6 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMyAccount(@AuthenticationPrincipal User author, HttpServletRequest request) {
         String ip = HttpRequestUtils.getClientIp(request);
-        userService.deleteAccount(author);
         auditLogService.logAction(
                 AuditAction.DELETE,
                 author.getId(),
@@ -61,5 +60,6 @@ public class UserController {
                 author.getId(),
                 ip
         );
+        userService.deleteAccount(author);
     }
 }

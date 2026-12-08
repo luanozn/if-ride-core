@@ -70,7 +70,5 @@ public class UserListener {
 
         log.info("Anonimizando conversas em que o usuário {} participa", event.userId());
         conversationRepository.anonymizeNames(event.userId());
-
-
     }
 }

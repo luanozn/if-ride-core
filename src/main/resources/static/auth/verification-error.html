@@ -3,118 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Erro na Verificação</title>
+    <title>Erro na Verificação — IF Ride</title>
     <style>
+        * { box-sizing: border-box; }
         body {
-            font-family: sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            background-color: #f8f0f0;
+            margin: 0; padding: 40px 16px;
+            background-color: #F1F9EE;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #3E4A3C; min-height: 100vh;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
         }
-        .container {
+        .page { width: 100%; max-width: 480px; }
+
+        .brand {
+            text-align: center; font-size: 22px; font-weight: bold;
+            color: #1E4A17; margin-bottom: 20px;
+        }
+
+        .card {
+            background-color: #FFFFFF; border-radius: 12px;
+            padding: 36px 32px; border-top: 5px solid #F44336;
             text-align: center;
-            padding: 40px;
-            background-color: white;
-            border-radius: 10px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-            max-width: 420px;
-            width: 90%;
+            box-shadow: 0 10px 30px -12px rgba(30, 74, 23, 0.12);
         }
-        p {
-            color: #333;
-            font-size: 1.1em;
-        }
-        h1 {
-            color: #dc3545;
-        }
+
+        h1 { margin: 0 0 16px; font-size: 22px; line-height: 1.3; color: #1E4A17; }
+        p  { margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #3E4A3C; }
+        p:last-of-type { margin-bottom: 0; }
+
         .icon {
-            font-size: 4em;
-            color: #dc3545;
+            width: 64px; height: 64px; border-radius: 50%;
+            background-color: #FDECEA; color: #C62828;
+            margin: 0 auto 20px; line-height: 64px;
+            font-size: 32px; font-weight: bold; text-align: center;
         }
-        form {
-            margin-top: 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
+
+        form { margin-top: 24px; text-align: left; display: flex; flex-direction: column; gap: 12px; }
+        label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: bold; color: #1E4A17; }
+
         input[type="email"] {
-            padding: 12px;
-            font-size: 1em;
-            border: 1px solid #ccc;
-            border-radius: 6px;
+            width: 100%; padding: 12px 14px;
+            border: 1.5px solid #C8E0C1; border-radius: 8px;
+            font-size: 15px; color: #1E4A17; background-color: #FAFDF8;
+            font-family: inherit;
+            transition: border-color .2s, box-shadow .2s, background-color .2s;
         }
+        input[type="email"]::placeholder { color: #A8B8A4; }
         input[type="email"]:focus {
-            outline: none;
-            border-color: #dc3545;
+            outline: none; border-color: #4CA33D; background-color: #FFFFFF;
+            box-shadow: 0 0 0 3px rgba(76, 163, 61, 0.18);
         }
+
         button {
-            padding: 12px;
-            font-size: 1em;
-            background-color: #dc3545;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background-color 0.2s;
+            width: 100%; padding: 14px;
+            background-color: #3B8C2E; color: #FFFFFF;
+            border: none; border-radius: 8px;
+            font-size: 16px; font-weight: bold;
+            cursor: pointer; font-family: inherit;
+            transition: background-color .2s;
         }
-        button:hover:not(:disabled) {
-            background-color: #b02a37;
-        }
-        button:disabled {
-            background-color: #ccc;
-            cursor: not-allowed;
-        }
+        button:hover:not(:disabled) { background-color: #2A6B20; }
+        button:disabled { background-color: #B8C9B3; cursor: not-allowed; }
+
         .status {
-            margin-top: 12px;
-            font-size: 0.95em;
-            min-height: 1.2em;
+            margin-top: 4px; font-size: 14px; line-height: 1.5;
+            min-height: 1.2em; text-align: center;
         }
-        .status.success { color: #198754; }
-        .status.error { color: #dc3545; }
+        .status.success { color: #3B8C2E; }
+        .status.error   { color: #F44336; }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="icon">✖</div>
 
-    <h1>Ocorreu um Problema!</h1>
-    <p id="dynamic-error-message"></p>
+<div class="page">
+    <div class="brand">IF Ride</div>
 
-    <p>Informe seu email para receber um novo link de verificação:</p>
+    <div class="card">
+        <div class="icon">✖</div>
+        <h1>Ocorreu um Problema!</h1>
+        <p id="dynamic-error-message"></p>
+        <p>Informe seu e-mail para receber um novo link de verificação:</p>
 
-    <form id="resend-form" method="POST" action="resend-verification-form">
-        <label for="email-input">Email</label>
-        <input type="email" name="email" id="email-input" required placeholder="seu@email.com" />
-        <button type="submit" id="submit-btn">Reenviar email</button>
-        <div class="status" id="status-message"></div>
-    </form>
+        <form id="resend-form" method="POST" action="resend-verification-form">
+            <div>
+                <label for="email-input">E-mail</label>
+                <input type="email" name="email" id="email-input" required placeholder="seu@email.com" />
+            </div>
+            <button type="submit" id="submit-btn">Reenviar e-mail</button>
+            <div class="status" id="status-message"></div>
+        </form>
+    </div>
 </div>
 
 <script>
     window.onload = function() {
         const params = new URLSearchParams(window.location.search);
         const errorMessage = params.get('errorMessage');
-        if (errorMessage) {
-            document.getElementById('dynamic-error-message').textContent = errorMessage;
-        }
+        if (errorMessage) document.getElementById('dynamic-error-message').textContent = errorMessage;
 
         const email = params.get('email');
-        if (email) {
-            document.getElementById('email-input').value = email;
-        }
+        if (email) document.getElementById('email-input').value = email;
     };
 
     document.getElementById('resend-form').addEventListener('submit', function(event) {
         const btn = document.getElementById('submit-btn');
         const status = document.getElementById('status-message');
-
         const email = document.getElementById('email-input').value.trim();
+
         if (!email) {
             event.preventDefault();
-            status.textContent = 'Por favor, informe seu email.';
+            status.textContent = 'Por favor, informe seu e-mail.';
             status.className = 'status error';
             return;
         }
@@ -125,5 +124,6 @@
         status.className = 'status';
     });
 </script>
+
 </body>
 </html>

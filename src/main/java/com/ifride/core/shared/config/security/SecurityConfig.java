@@ -52,8 +52,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/health").permitAll()
                         .requestMatchers("/verify-email").permitAll()
-                        .requestMatchers("/verification-error.html").permitAll()
-                        .requestMatchers("/verification-success.html").permitAll()
+                        .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html").permitAll()
