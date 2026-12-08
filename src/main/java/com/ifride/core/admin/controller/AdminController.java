@@ -5,11 +5,13 @@ import com.ifride.core.admin.service.AdminUserService;
 import com.ifride.core.auth.model.dto.RegisterRequestDTO;
 import com.ifride.core.auth.model.dto.RegisterResponseDTO;
 import com.ifride.core.auth.model.dto.UserDto;
+import com.ifride.core.shared.utils.HttpRequestUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -103,5 +105,34 @@ public class AdminController {
     @DeleteMapping("/{administratorId}")
     public void delete(@AuthenticationPrincipal User author, @PathVariable String administratorId) {
         adminService.delete(administratorId, author);
+    }
+
+    @Operation(
+            summary = "Promove um usuário existente a Administrador",
+            description = """
+                    Concede privilégios de `ADMIN` a um usuário já cadastrado no sistema.
+                    
+                    **Regras de Negócio (RN) e Segurança:**
+                    * **Privilégio:** Apenas um Administrador já logado pode promover outro usuário.
+                    * **Idempotência:** Se o usuário informado já possuir a Role `ADMIN`, o sistema retorna sucesso (200 OK) sem realizar atualizações desnecessárias no banco de dados.
+                    * **Rastreabilidade (Auditoria):** Por ser uma ação de escalonamento de privilégios, a promoção gera um registro obrigatório na tabela de auditoria (`audit_logs`), contendo o autor da ação, o alvo e o IP da requisição.
+                    * **Impacto:** O usuário promovido passa a ter acesso irrestrito aos endpoints do painel administrativo (como aprovação de motoristas e gestão de outros admins).
+                    """,
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Usuário promovido com sucesso. Retorna o DTO completo do novo Admin."),
+            @ApiResponse(responseCode = "401", description = "Não autenticado (Token inválido ou ausente)."),
+            @ApiResponse(responseCode = "403", description = "Acesso negado. O usuário logado não possui a role ADMIN."),
+            @ApiResponse(responseCode = "404", description = "Usuário alvo não encontrado pelo ID informado.")
+    })
+    @PatchMapping("/{userId}/promote")
+    public UserDto convertInAdministrator(
+            @PathVariable String userId,
+            @AuthenticationPrincipal User author,
+            HttpServletRequest request) {
+
+        log.info("Converting user {} into administrator", userId);
+        return this.adminService.convertInAdmin(userId, author, HttpRequestUtils.getClientIp(request));
     }
 }

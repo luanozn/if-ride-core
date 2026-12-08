@@ -15,5 +15,6 @@ public enum AuditAction {
     DISABLE_RECURRENCE,
     ACCEPT,
     REJECT,
-    CANCEL
+    CANCEL,
+    PROMOTE_TO_ADMIN
 }

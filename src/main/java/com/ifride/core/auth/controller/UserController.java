@@ -1,6 +1,9 @@
 package com.ifride.core.auth.controller;
 
+import com.ifride.core.auth.model.dto.UserDto;
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.enums.Role;
+import com.ifride.core.auth.model.mapper.UserMapper;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.shared.audit.enums.AuditAction;
 import com.ifride.core.shared.audit.enums.TargetType;
@@ -13,12 +16,13 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/users")
@@ -29,6 +33,7 @@ public class UserController {
 
     private final UserService userService;
     private final AuditLogService auditLogService;
+    private final UserMapper userMapper;
 
     @Operation(
             summary = "Exclui a própria conta (Soft Delete)",
@@ -61,5 +66,30 @@ public class UserController {
                 ip
         );
         userService.deleteAccount(author);
+    }
+
+    @Operation(
+            summary = "Busca usuários do sistema",
+            description = """
+                    Retorna uma página de usuários cadastrados, permitindo filtrar por Role e termo de busca.
+                    
+                    **Regras de Negócio:**
+                    * **Filtro de Role:** Permite buscar por `PASSENGER`, `DRIVER` ou `ADMIN`. Se não informado, retorna todos os usuários.
+                    * **Filtro de Busca:** Busca textual por nome ou e-mail (case-insensitive).
+                    """,
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Lista paginada retornada com sucesso."),
+            @ApiResponse(responseCode = "401", description = "Não autenticado."),
+            @ApiResponse(responseCode = "403", description = "Acesso negado. Requer Role ADMIN.")
+    })
+    @GetMapping()
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<UserDto> searchUsers(
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) String search,
+            @PageableDefault() Pageable pageable) {
+        return userService.findAll(role, search, pageable);
     }
 }

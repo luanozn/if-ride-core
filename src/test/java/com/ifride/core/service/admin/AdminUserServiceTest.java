@@ -97,12 +97,12 @@ class AdminUserServiceTest {
                     "1", "Admin", "admin@email.com", "05344063008", Role.ADMIN, LocalDate.now(), true
             )));
 
-            given(userService.findAll(Role.ADMIN, "search-term", pageable, author)).willReturn(expectedPage);
+            given(userService.findAll(Role.ADMIN, "search-term", pageable)).willReturn(expectedPage);
 
             var result = adminUserService.findAll("search-term", pageable, author);
 
             assertThat(result).isEqualTo(expectedPage);
-            verify(userService).findAll(Role.ADMIN, "search-term", pageable, author);
+            verify(userService).findAll(Role.ADMIN, "search-term", pageable);
         }
     }
 

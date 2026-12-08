@@ -67,7 +67,7 @@ public class UserService {
         eventPublisher.publishEvent(new UserDeletedEvent(user.getId()));
     }
 
-    public Page<UserDto> findAll(Role role, String search, Pageable pageable, User author) {
+    public Page<UserDto> findAll(Role role, String search, Pageable pageable) {
         return repository.findAll(UserSpecs.buildSearchSpec(search, role), pageable).map(mapper::toListItem);
     }
 }
