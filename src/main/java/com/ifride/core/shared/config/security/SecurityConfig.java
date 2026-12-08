@@ -65,9 +65,9 @@ public class SecurityConfig {
 
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource(@Value("${frontend.url}") String frontendUrl) {
+    public CorsConfigurationSource corsConfigurationSource(@Value("${frontend.url}") String cloudfrontUrl, @Value("${dashboard.url}") String dashboardUrl) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(frontendUrl, "http://localhost:63342"));
+        configuration.setAllowedOrigins(List.of(cloudfrontUrl, "http://localhost:63342", dashboardUrl));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Cache-Control"));
         configuration.setAllowCredentials(true);

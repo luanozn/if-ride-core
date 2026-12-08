@@ -83,15 +83,11 @@ export class ServerStack extends Stack {
             resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:/aws/ec2/if-ride-core:*`],
         }));
 
-        const emailIdentity = new EmailIdentity(this, 'IFGoianoIdentity', {
-            identity: Identity.email(props.ses.email),
-        });
-
         ec2Role.addToPolicy(new PolicyStatement({
             effect: Effect.ALLOW,
             actions: ['ses:SendEmail', 'ses:SendRawEmail'],
             resources: [
-                `arn:aws:ses:${this.region}:${this.account}:identity/${emailIdentity.emailIdentityName}`
+                `arn:aws:ses:${this.region}:${this.account}:identity/*`
             ],
             conditions: {
                 'StringEquals': {
