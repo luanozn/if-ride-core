@@ -303,4 +303,41 @@ public class RideController {
     ) {
         return rideService.findAvailableRides(origin, destination, includeFull, minDepartureTime, pageable);
     }
+
+    @Operation(
+            summary = "Cancela uma carona ofertada",
+            description = """
+                    Cancela a carona, alterando seu status para `CANCELLED`. Ação exclusiva do motorista.
+                    
+                    **Regras de Negócio (RN):**
+                    * **Propriedade:** Apenas o motorista dono da carona pode cancelá-la.
+                    * **Status:** A carona deve estar `SCHEDULED` ou `FULL`. Não é possível cancelar uma carona já iniciada (`IN_PROGRESS`) ou finalizada (`FINISHED`).
+                    
+                    **Efeitos Colaterais:**
+                    * Todas as participações de passageiros (`PENDING` e `ACCEPTED`) são automaticamente alteradas para `CANCELLED`.
+                    * O chat da carona é bloqueado para novos envios de mensagens.
+                    """,
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Carona cancelada com sucesso."),
+            @ApiResponse(responseCode = "400", description = "Usuário não é o dono da carona ou o status atual não permite cancelamento."),
+            @ApiResponse(responseCode = "401", description = "Não autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuário sem permissão de motorista."),
+            @ApiResponse(responseCode = "404", description = "Carona não encontrada.")
+    })
+    @PatchMapping("/{rideId}/cancel")
+    @PreAuthorize("hasRole('DRIVER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelRide(@AuthenticationPrincipal User author, @PathVariable String rideId, HttpServletRequest request) {
+        rideService.cancelRide(rideId, author);
+
+        auditLogService.logAction(
+                AuditAction.CANCEL,
+                rideId,
+                TargetType.RIDE,
+                author.getId(),
+                HttpRequestUtils.getClientIp(request)
+        );
+    }
 }

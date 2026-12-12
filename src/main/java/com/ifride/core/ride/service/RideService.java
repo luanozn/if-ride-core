@@ -3,11 +3,13 @@ package com.ifride.core.ride.service;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.VehicleService;
+import com.ifride.core.events.ride.models.RideCancelledEvent;
 import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.model.dto.RideResponseDTO;
 import com.ifride.core.ride.model.enums.RideStatus;
+import com.ifride.core.ride.repository.RideParticipantRepository;
 import com.ifride.core.ride.repository.RideRepository;
 import com.ifride.core.ride.repository.specs.RideSpecs;
 import com.ifride.core.ride.service.validators.RideValidator;
@@ -30,6 +32,7 @@ import org.springframework.stereotype.Service;
 public class RideService {
 
     private final RideRepository rideRepository;
+    private final RideParticipantRepository rideParticipantRepository;
     private final DriverService driverService;
     private final VehicleService vehicleService;
     private final RideValidator rideValidator;
@@ -145,6 +148,18 @@ public class RideService {
     @Transactional
     public boolean driverHasValidUpcomingRides(String driverId) {
         return rideRepository.driverHasValidUpcomingRides(driverId, Instant.now(clock));
+    }
+
+    @Transactional
+    public void cancelRide(String rideId, User requester) {
+        Ride ride = rideRepository.findByIdForUpdate(rideId)
+                .orElseThrow(() -> new NotFoundException("Carona com o ID %s não encontrada!", rideId));
+
+        rideValidator.validateRideCancellation(ride, requester);
+        updateStatus(rideId, RideStatus.CANCELLED);
+        rideParticipantRepository.cancelAllActiveParticipantsByRideId(rideId);
+
+        eventPublisher.publishEvent(new RideCancelledEvent(ride.getId()));
     }
 
     public boolean isDriverOfRide(String userId, String rideId) {

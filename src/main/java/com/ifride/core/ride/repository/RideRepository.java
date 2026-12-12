@@ -2,12 +2,15 @@ package com.ifride.core.ride.repository;
 
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.enums.RideStatus;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -49,7 +52,7 @@ public interface RideRepository extends JpaRepository<Ride, String>, JpaSpecific
     @Query("SELECT r.availableSeats FROM Ride r WHERE r.id = :id")
     int getCurrentAvailableSeats(@Param("id") String id);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Ride r SET r.rideStatus = :status WHERE r.id = :id")
     void updateStatus(@Param("id") String id, @Param("status") RideStatus status);
 
@@ -78,4 +81,8 @@ public interface RideRepository extends JpaRepository<Ride, String>, JpaSpecific
     boolean existsByDriverIdAndRideStatus(String driverId, RideStatus status);
 
     Page<Ride> findByDriverIdOrderByDepartureTimeDesc(String driverId, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Ride r WHERE r.id = :id")
+    Optional<Ride> findByIdForUpdate(@Param("id") String id);
 }

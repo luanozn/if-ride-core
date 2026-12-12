@@ -1,7 +1,7 @@
 package com.ifride.core.events.ride.listeners;
 
-import com.ifride.core.chat.model.entity.Conversation;
 import com.ifride.core.chat.service.ConversationService;
+import com.ifride.core.events.ride.models.RideCancelledEvent;
 import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.service.RideService;
@@ -32,8 +32,19 @@ public class RideListener {
             rideService.createRide(ride.getDriver().getId(), request);
         }
 
-        var conversations = conversationService.getConversationsByRide(event.rideId());
-        for(Conversation conversation: conversations) {
+        blockChats(event.rideId());
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handleRideCancelled(RideCancelledEvent event) {
+        log.info("Ride cancelled: {}. Blocking chat conversations...", event.rideId());
+        blockChats(event.rideId());
+    }
+
+    private void blockChats(String rideId) {
+        var conversations = conversationService.getConversationsByRide(rideId);
+        for (var conversation : conversations) {
             conversation.setBlocked(true);
             conversationService.save(conversation);
         }

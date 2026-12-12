@@ -25,6 +25,14 @@ public class RideValidator {
     private final RideRepository rideRepository;
     private final DateTimeUtils dateTimeUtils;
 
+    public void validateRideCancellation(Ride ride, User requester) {
+        checkOwnership(ride, requester);
+
+        if (ride.getRideStatus() != RideStatus.SCHEDULED && ride.getRideStatus() != RideStatus.FULL) {
+            throw new BadRequestException("Não é possível cancelar uma carona com o status " + ride.getRideStatus());
+        }
+    }
+
     public void validateRideUpdate(Ride ride, User requester, RideStatus newStatus) {
         checkOwnership(ride, requester);
         checkStatus(ride, newStatus);
