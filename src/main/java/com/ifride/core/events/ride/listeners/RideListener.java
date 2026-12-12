@@ -3,6 +3,7 @@ package com.ifride.core.events.ride.listeners;
 import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.events.ride.models.RideCancelledEvent;
 import com.ifride.core.events.ride.models.RideFinishedEvent;
+import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.service.RideService;
 import lombok.RequiredArgsConstructor;
@@ -26,20 +27,26 @@ public class RideListener {
         log.info("Ride finished: {}", event.rideId());
         var ride = rideService.findById(event.rideId());
 
-        if(ride.isRecurrent()) {
-            log.info("Creating new recurrency for ride: {}", event.rideId());
-            var request = RideRequestDTO.fromRideForRecurrency(ride);
-            rideService.createRide(ride.getDriver().getId(), request);
-        }
-
+        createNextRecurrencyIfNeeded(ride);
         blockChats(event.rideId());
     }
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleRideCancelled(RideCancelledEvent event) {
-        log.info("Ride cancelled: {}. Blocking chat conversations...", event.rideId());
+        log.info("Ride cancelled: {}", event.rideId());
+        var ride = rideService.findById(event.rideId());
+
+        createNextRecurrencyIfNeeded(ride);
         blockChats(event.rideId());
+    }
+
+    private void createNextRecurrencyIfNeeded(Ride ride) {
+        if (ride.isRecurrent()) {
+            log.info("Creating new recurrency for ride: {}", ride.getId());
+            var request = RideRequestDTO.fromRideForRecurrency(ride);
+            rideService.createRide(ride.getDriver().getId(), request);
+        }
     }
 
     private void blockChats(String rideId) {
