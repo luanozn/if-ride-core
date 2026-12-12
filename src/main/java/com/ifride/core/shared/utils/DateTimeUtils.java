@@ -6,7 +6,6 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,9 +17,15 @@ public class DateTimeUtils {
     private final Clock clock;
 
     public Instant getDepartureTime(RideRequestDTO rideRequest) {
-        return rideRequest.isRecurrent() ?
-                getTimestampFromNextDayOfTheWeek(rideRequest.recurrentDay(), rideRequest.recurrencyDeparture()) :
-                rideRequest.departureTime();
+        if (rideRequest.isRecurrent() && rideRequest.departureTime() != null) {
+            return rideRequest.departureTime();
+        }
+
+        if (rideRequest.isRecurrent()) {
+            return getTimestampFromNextDayOfTheWeek(rideRequest.recurrentDay(), rideRequest.recurrencyDeparture());
+        }
+
+        return rideRequest.departureTime();
     }
 
     private Instant getTimestampFromNextDayOfTheWeek(DayOfWeek dayOfWeek, LocalTime time) {
