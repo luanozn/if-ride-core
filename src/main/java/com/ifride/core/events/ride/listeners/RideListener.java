@@ -6,6 +6,7 @@ import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.service.RideService;
+import com.ifride.core.shared.services.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.scheduling.annotation.Async;
@@ -20,6 +21,8 @@ public class RideListener {
 
     private final RideService rideService;
     private final ConversationService conversationService;
+    private final EmailService emailService;
+
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -34,11 +37,19 @@ public class RideListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleRideCancelled(RideCancelledEvent event) {
-        log.info("Ride cancelled: {}", event.rideId());
-        var ride = rideService.findById(event.rideId());
+        log.info("Ride cancelled: {}. Blocking chats and sending emails...", event.rideId());
 
-        createNextRecurrencyIfNeeded(ride);
         blockChats(event.rideId());
+        createNextRecurrencyIfNeeded(rideService.findById(event.rideId()));
+
+        for (String email : event.passengerEmails()) {
+            try {
+                emailService.sendRideCancelledEmail(email, event.origin(), event.destination());
+                log.info("E-mail de cancelamento enviado para: {}", email);
+            } catch (Exception e) {
+                log.error("Falha ao enviar e-mail de cancelamento para {}", email, e);
+            }
+        }
     }
 
     private void createNextRecurrencyIfNeeded(Ride ride) {

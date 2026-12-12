@@ -63,4 +63,16 @@ public class AwsEmailService implements EmailService {
             throw new RuntimeException("Erro ao processar envio de e-mail acadêmico.");
         }
     }
+
+    @Override
+    public void sendRideCancelledEmail(String to, String origin, String destination) {
+        String subject = "Carona Cancelada — IF Ride";
+
+        String htmlBody = renderer.render("ride-cancelled", Map.of(
+                "origin", origin,
+                "destination", destination
+        ));
+
+        sendHtmlEmail(to, subject, htmlBody);
+    }
 }

@@ -8,6 +8,7 @@ import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.model.dto.RideResponseDTO;
+import com.ifride.core.ride.model.enums.ParticipantStatus;
 import com.ifride.core.ride.model.enums.RideStatus;
 import com.ifride.core.ride.repository.RideParticipantRepository;
 import com.ifride.core.ride.repository.RideRepository;
@@ -156,10 +157,21 @@ public class RideService {
                 .orElseThrow(() -> new NotFoundException("Carona com o ID %s não encontrada!", rideId));
 
         rideValidator.validateRideCancellation(ride, requester);
+
+        var activeParticipants = rideParticipantRepository.findByRideIdAndParticipantStatusIn(
+                rideId,
+                java.util.List.of(ParticipantStatus.PENDING, ParticipantStatus.ACCEPTED),
+                Pageable.unpaged()
+        );
+
+        var emails = activeParticipants.stream()
+                .map(p -> p.getPassenger().getEmail())
+                .toList();
+
         updateStatus(rideId, RideStatus.CANCELLED);
         rideParticipantRepository.cancelAllActiveParticipantsByRideId(rideId);
 
-        eventPublisher.publishEvent(new RideCancelledEvent(ride.getId()));
+        eventPublisher.publishEvent(new RideCancelledEvent(rideId, emails, ride.getOrigin(), ride.getDestination()));
     }
 
     public boolean isDriverOfRide(String userId, String rideId) {

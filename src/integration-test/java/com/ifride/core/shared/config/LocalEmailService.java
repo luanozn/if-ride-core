@@ -39,6 +39,15 @@ public class LocalEmailService implements EmailService {
         calls.add(new EmailCall(to, "Redefinição de Senha", htmlBody));
     }
 
+    @Override
+    public void sendRideCancelledEmail(String to, String origin, String destination) {
+        String htmlBody = String.format(
+                "<h1>Carona Cancelada</h1><p>De %s para %s</p>",
+                origin, destination
+        );
+        calls.add(new EmailCall(to, "Carona Cancelada — IF Ride", htmlBody));
+    }
+
     public List<EmailCall> getCalls() {
         return List.copyOf(calls);
     }
