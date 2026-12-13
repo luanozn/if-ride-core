@@ -1,6 +1,6 @@
 package com.ifride.core.ride.model.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import  com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ifride.core.ride.model.Ride;
 import io.swagger.v3.oas.annotations.media.Schema;

@@ -2,6 +2,7 @@ package com.ifride.core.chat.service;
 
 import com.ifride.core.chat.model.dto.ConversationDTO;
 import com.ifride.core.chat.model.entity.Conversation;
+import com.ifride.core.chat.repository.ChatMessageRepository;
 import com.ifride.core.chat.repository.ConversationRepository;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.List;
 public class ConversationService {
 
     private final ConversationRepository conversationRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final ChatAndConversationMapper mapper;
 
     public void createIfAbsent(
@@ -46,12 +48,19 @@ public class ConversationService {
     }
 
     public List<ConversationDTO> getConversationsForUser(String userId) {
+        var unreadCounts = chatMessageRepository.countUnreadMessagesByRideIdForUser(userId)
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        row -> (String) row[0],
+                        row -> (Long) row[1]
+                ));
+
         return conversationRepository.findByParticipant(userId)
                 .stream()
                 .sorted(Comparator.comparing(
                         Conversation::getLastMessageAt,
                         Comparator.nullsLast(Comparator.reverseOrder())))
-                .map(mapper::from)
+                .map(c -> mapper.from(c, unreadCounts.getOrDefault(c.getRideId(), 0L)))
                 .toList();
     }
 

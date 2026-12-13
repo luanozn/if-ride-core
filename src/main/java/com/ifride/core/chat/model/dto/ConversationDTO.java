@@ -12,5 +12,6 @@ public record ConversationDTO(
         String lastMessage,
         Instant lastMessageAt,
         Instant createdAt,
-        boolean isBlocked
+        boolean isBlocked,
+        long unreadCount
 ) { }

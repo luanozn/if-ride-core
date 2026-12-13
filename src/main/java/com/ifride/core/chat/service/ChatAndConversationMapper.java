@@ -1,14 +1,12 @@
 package com.ifride.core.chat.service;
 
 import com.ifride.core.auth.model.entity.User;
-import com.ifride.core.auth.repository.UserRepository;
 import com.ifride.core.chat.model.dto.ChatMessageDTO;
 import com.ifride.core.chat.model.dto.ConversationDTO;
 import com.ifride.core.chat.model.dto.SendMessageRequest;
 import com.ifride.core.chat.model.entity.ChatMessage;
 import com.ifride.core.chat.model.entity.Conversation;
 import com.ifride.core.chat.model.enums.MessageStatus;
-import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.shared.services.RandomizedEncryptorService;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -68,7 +66,7 @@ public class ChatAndConversationMapper {
         return conv;
     }
 
-    public ConversationDTO from(Conversation c) {
+    public ConversationDTO from(Conversation c, long unreadCount) {
         String lastMessage = c.getLastMessage() != null
                 ? crypto.decrypt(c.getLastMessage())
                 : null;
@@ -83,7 +81,8 @@ public class ChatAndConversationMapper {
                 lastMessage,
                 c.getLastMessageAt(),
                 c.getCreatedAt(),
-                c.isBlocked()
+                c.isBlocked(),
+                unreadCount
         );
     }
 }

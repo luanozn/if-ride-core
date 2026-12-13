@@ -25,4 +25,13 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, String
 
     long countByRideIdAndRecipientIdAndMessageStatusNot(
             String rideId, String recipientId, MessageStatus messageStatus);
+
+    @Query("""
+        SELECT m.rideId, COUNT(m)
+        FROM ChatMessage m
+        WHERE m.recipientId = :userId
+        AND m.messageStatus <> com.ifride.core.chat.model.enums.MessageStatus.READ
+        GROUP BY m.rideId
+    """)
+    List<Object[]> countUnreadMessagesByRideIdForUser(@Param("userId") String userId);
 }
