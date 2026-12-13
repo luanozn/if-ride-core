@@ -3,7 +3,7 @@ import {Effect, FederatedPrincipal, OpenIdConnectProvider, PolicyStatement, Role
 import {CfnOutput, Duration, Stack, StackProps} from "aws-cdk-lib";
 
 export class GithubPipelineStack extends Stack {
-    constructor(scope: Construct, id: string, props: StackProps) {
+constructor(scope: Construct, id: string, props: StackProps) {
         super(scope, id, props);
 
         const provider = new OpenIdConnectProvider(this, 'GitHubProvider', {
@@ -20,7 +20,10 @@ export class GithubPipelineStack extends Stack {
                         'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
                     },
                     StringLike: {
-                        'token.actions.githubusercontent.com:sub': 'repo:luanozn/if-ride-core:ref:refs/heads/main',
+                        'token.actions.githubusercontent.com:sub': [
+                            'repo:luanozn/if-ride-core:ref:refs/heads/main',
+                            'repo:luanozn/if-ride-core:ref:refs/tags/*'
+                        ],
                     },
                 },
                 'sts:AssumeRoleWithWebIdentity'
