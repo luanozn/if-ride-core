@@ -1,14 +1,15 @@
 package com.ifride.core.service.admin;
 
 import com.ifride.core.admin.AdminValidator;
+import com.ifride.core.admin.model.AdminRegisterRequestDTO;
 import com.ifride.core.admin.service.AdminUserService;
-import com.ifride.core.auth.model.dto.RegisterRequestDTO;
 import com.ifride.core.auth.model.dto.UserDto;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.model.mapper.UserMapper;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.auth.utils.UserValidator;
+import com.ifride.core.shared.audit.service.AuditLogService;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,20 +45,22 @@ class AdminUserServiceTest {
     private AdminValidator adminValidator;
     @Mock
     private UserValidator userValidator;
+    @Mock
+    private AuditLogService auditLogService;
 
     @InjectMocks
     private AdminUserService adminUserService;
 
     private User author;
-    private RegisterRequestDTO validRequest;
+    private AdminRegisterRequestDTO validRequest;
 
     @BeforeEach
     void setUp() {
         author = new User();
         author.setId("admin-123");
 
-        validRequest = new RegisterRequestDTO(
-                "admin@ifride.com", "senha123", "Admin Teste", "05344063008", LocalDate.of(1990, 1, 1)
+        validRequest = new AdminRegisterRequestDTO(
+                "admin@ifride.com", "Admin Teste", "05344063008", LocalDate.of(1990, 1, 1)
         );
     }
 
@@ -70,15 +73,17 @@ class AdminUserServiceTest {
         void shouldRegisterAdminSuccessfully() {
             User mappedUser = new User();
             mappedUser.setRole(Role.ADMIN);
+            mappedUser.setEmailVerified(true);
 
-            given(mapper.userFromRegisterRequest(validRequest, Role.ADMIN)).willReturn(mappedUser);
+            given(mapper.adminFromRegisterRequest(validRequest)).willReturn(mappedUser);
             given(userService.save(mappedUser)).willReturn(mappedUser);
 
-            var result = adminUserService.registerAdmin(validRequest);
+            var result = adminUserService.registerAdmin(validRequest, new User(), "ip-address");
 
             verify(userValidator).validateUser(validRequest);
-            verify(mapper).userFromRegisterRequest(validRequest, Role.ADMIN);
+            verify(mapper).adminFromRegisterRequest(validRequest);
             verify(userService).save(mappedUser);
+            verify(auditLogService).logAction(any(), any(), any(), any(), any());
 
             assertThat(mappedUser.isEmailVerified()).isTrue();
             assertThat(result).isEqualTo(mappedUser);

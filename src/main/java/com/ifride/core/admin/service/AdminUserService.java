@@ -1,7 +1,7 @@
 package com.ifride.core.admin.service;
 
 import com.ifride.core.admin.AdminValidator;
-import com.ifride.core.auth.model.dto.RegisterRequestDTO;
+import com.ifride.core.admin.model.AdminRegisterRequestDTO;
 import com.ifride.core.auth.model.dto.UserDto;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.model.enums.Role;
@@ -27,11 +27,19 @@ public class AdminUserService {
     private final UserValidator userValidator;
     private final AuditLogService auditLogService;
 
-    public User registerAdmin(RegisterRequestDTO registerRequest) {
+    @Transactional
+    public User registerAdmin(AdminRegisterRequestDTO registerRequest, User author, String authorIpAddress) {
         userValidator.validateUser(registerRequest);
-        User admin = mapper.userFromRegisterRequest(registerRequest, Role.ADMIN);
-        admin.setEmailVerified(true);
-        return this.userService.save(admin);
+        User admin = mapper.adminFromRegisterRequest(registerRequest);
+        var savedUser = this.userService.save(admin);
+        auditLogService.logAction(
+                AuditAction.CREATE,
+                savedUser.getId(),
+                TargetType.ADMIN,
+                author.getId(),
+                authorIpAddress
+        );
+        return savedUser;
     }
 
     @Transactional

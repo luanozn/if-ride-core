@@ -1,5 +1,6 @@
 package com.ifride.core.auth.model.dto;
 
+import com.ifride.core.auth.model.entity.UserRegistrationBase;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
@@ -29,4 +30,4 @@ public record RegisterRequestDTO(
         @NotNull(message = "A data de nascimento é obrigatória")
         @Past(message = "A data de nascimento deve ser no passado")
         LocalDate birthDate
-) {}
+) implements UserRegistrationBase {}

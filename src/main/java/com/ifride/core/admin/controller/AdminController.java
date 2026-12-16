@@ -1,8 +1,8 @@
 package com.ifride.core.admin.controller;
 
+import com.ifride.core.admin.model.AdminRegisterRequestDTO;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.admin.service.AdminUserService;
-import com.ifride.core.auth.model.dto.RegisterRequestDTO;
 import com.ifride.core.auth.model.dto.RegisterResponseDTO;
 import com.ifride.core.auth.model.dto.UserDto;
 import com.ifride.core.shared.utils.HttpRequestUtils;
@@ -43,22 +43,23 @@ public class AdminController {
                     * **Acesso:** Apenas um Administrador já logado pode criar outro.
                     * **Validação de Dados:** O CPF passa pelo validador oficial (Caelum Stella) e pela checagem de unicidade.
                     * **Sem E-mail de Verificação:** Diferente do registro público, este endpoint não dispara o `UserRegisteredEvent`. O novo Admin já é criado como ativo e com e-mail validado.
+                    * **Credencial:** A conta é criada com senha aleatória de alta entropia, cujo valor bruto é descartado após o hash. O novo administrador deve acessar o sistema e utilizar o fluxo "Esqueci minha senha" para estabelecer a própria credencial.
                     * **Criptografia (LGPD):** O CPF é criptografado de forma determinística antes de ser persistido.
                     """,
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Administrador criado com sucesso."),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos (Ex: CPF matematicamente inválido ou senha curta)."),
+            @ApiResponse(responseCode = "400", description = "Dados inválidos (Ex: CPF matematicamente inválido)."),
             @ApiResponse(responseCode = "401", description = "Não autenticado (Token inválido ou ausente)."),
             @ApiResponse(responseCode = "403", description = "Acesso negado. O usuário logado não possui a role ADMIN."),
             @ApiResponse(responseCode = "409", description = "Conflito de dados: E-mail ou CPF já cadastrados no banco.")
     })
     @PostMapping("/users/admin")
     @ResponseStatus(HttpStatus.CREATED)
-    public RegisterResponseDTO createAdmin(@Valid @RequestBody RegisterRequestDTO registerDTO) {
+    public RegisterResponseDTO createAdmin(@Valid @RequestBody AdminRegisterRequestDTO registerDTO, @AuthenticationPrincipal User author, HttpServletRequest request) {
         log.info("Criando novo ADMIN: {}", registerDTO.email());
-        return RegisterResponseDTO.from(adminService.registerAdmin(registerDTO));
+        return RegisterResponseDTO.from(adminService.registerAdmin(registerDTO, author, HttpRequestUtils.getClientIp(request)));
     }
 
     @Operation(

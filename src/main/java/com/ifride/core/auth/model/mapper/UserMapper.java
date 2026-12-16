@@ -3,9 +3,11 @@ package com.ifride.core.auth.model.mapper;
 import com.ifride.core.auth.model.dto.RegisterRequestDTO;
 import com.ifride.core.auth.model.dto.UserDto;
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.entity.UserRegistrationBase;
 import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.shared.services.DeterministicEncryptorService;
 import com.ifride.core.shared.utils.CpfViewConverter;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +33,20 @@ public class UserMapper {
         user.setBirthDate(registerRequestDTO.birthDate());
         user.setCpfEncrypted(crypto.encrypt(convertFormatted(registerRequestDTO.documentNumber())));
         user.setRole(role);
+
+        return user;
+    }
+
+    public User adminFromRegisterRequest(UserRegistrationBase registerRequestDTO) {
+        User user = new User();
+
+        user.setEmail(registerRequestDTO.email());
+        user.setPassword(encoder.encode(UUID.randomUUID().toString()));
+        user.setName(registerRequestDTO.name());
+        user.setBirthDate(registerRequestDTO.birthDate());
+        user.setCpfEncrypted(crypto.encrypt(convertFormatted(registerRequestDTO.documentNumber())));
+        user.setRole(Role.ADMIN);
+        user.setEmailVerified(true);
 
         return user;
     }

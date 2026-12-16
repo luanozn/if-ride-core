@@ -4,11 +4,10 @@ import static com.ifride.core.shared.utils.CpfViewConverter.convertFormatted;
 
 import br.com.caelum.stella.validation.CPFValidator;
 import br.com.caelum.stella.validation.InvalidStateException;
-import com.ifride.core.auth.model.dto.RegisterRequestDTO;
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.entity.UserRegistrationBase;
 import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.repository.UserRepository;
-import com.ifride.core.ride.service.RideParticipantService;
 import com.ifride.core.ride.service.RideService;
 import com.ifride.core.ride.service.validators.RideParticipantValidator;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
@@ -37,12 +36,12 @@ public class UserValidator {
         validateUserParticipations(user);
     }
 
-    public void validateUser(RegisterRequestDTO registerRequest) {
+    public void validateUser(UserRegistrationBase registerRequest) {
         validateDocument(registerRequest);
         validateUnicity(registerRequest);
     }
 
-    private void validateDocument(RegisterRequestDTO registerRequest) {
+    private void validateDocument(UserRegistrationBase registerRequest) {
         try {
             cpfValidator.assertValid(convertFormatted(registerRequest.documentNumber()));
         } catch (InvalidStateException e) {
@@ -50,7 +49,7 @@ public class UserValidator {
         }
     }
 
-    private void validateUnicity(RegisterRequestDTO registerRequest) {
+    private void validateUnicity(UserRegistrationBase registerRequest) {
         var encryptedCpf = cryptoService.encrypt(convertFormatted(registerRequest.documentNumber()));
 
         if (repository.existsUserByEmail(registerRequest.email())) {

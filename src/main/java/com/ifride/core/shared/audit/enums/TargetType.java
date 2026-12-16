@@ -7,5 +7,6 @@ public enum TargetType {
     EMAIL_VERIFICATION,
     RIDE,
     PARTICIPANT,
-    DRIVER
+    DRIVER,
+    ADMIN
 }
