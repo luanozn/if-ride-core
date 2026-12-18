@@ -62,7 +62,7 @@ class RideLifecycleIT extends BaseIT {
         vehicle = new Vehicle();
         vehicle.setOwner(driver);
         vehicle.setModel("Fiat Argo");
-        vehicle.setPlate("ABC1D23");
+        vehicle.setPlateEncrypted(crypto.encrypt("ABC1D23"));
         vehicle.setCapacity(4);
         vehicleRepository.save(vehicle);
 

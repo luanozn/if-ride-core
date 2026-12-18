@@ -19,13 +19,4 @@ public record VehicleResponseDTO(
         @Schema(description = "Resumo dos dados do proprietário")
         DriverSummaryDTO owner
 ) {
-    public static VehicleResponseDTO fromEntity(Vehicle vehicle) {
-        return new VehicleResponseDTO(
-                vehicle.getId(),
-                vehicle.getModel(),
-                vehicle.getPlate(),
-                vehicle.getColor(),
-                DriverSummaryDTO.fromEntity(vehicle.getOwner())
-        );
-    }
 }

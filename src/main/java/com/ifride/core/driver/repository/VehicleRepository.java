@@ -15,5 +15,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, String> {
     List<Vehicle> findByOwnerId(@Param(value = "ownerId") String ownerId);
 
     List<Vehicle> findByOwner(Driver owner);
-    boolean existsByOwnerIdAndPlate(String ownerId, String plate);
+
+    boolean existsByOwnerIdAndPlateEncrypted(String ownerId, String plateEncrypted);
 }

@@ -75,7 +75,7 @@ class RideParticipantServiceTest {
         Vehicle vehicle = new Vehicle();
         vehicle.setCapacity(5);
         vehicle.setModel("Ford Fusion 2019");
-        vehicle.setPlate("AVP-3045");
+        vehicle.setPlateEncrypted("AVP-3045");
         vehicle.setOwner(driver);
 
         ride = new Ride();

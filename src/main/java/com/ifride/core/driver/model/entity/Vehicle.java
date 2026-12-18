@@ -2,7 +2,6 @@ package com.ifride.core.driver.model.entity;
 
 import com.ifride.core.shared.model.BaseEntity;
 import jakarta.persistence.*;
-import java.math.BigInteger;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.SQLDelete;
@@ -25,7 +24,8 @@ import org.hibernate.annotations.SQLRestriction;
 public class Vehicle extends BaseEntity {
 
     private String model;
-    private String plate;
+    @Column()
+    private String plateEncrypted;
     private String color;
     private Integer capacity;
 

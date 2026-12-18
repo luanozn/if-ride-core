@@ -8,8 +8,11 @@ import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.VehicleService;
 import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
+import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
+import com.ifride.core.ride.model.dto.RideResponseDTO;
 import com.ifride.core.ride.model.enums.RideStatus;
+import com.ifride.core.ride.repository.RideParticipantRepository;
 import com.ifride.core.ride.repository.RideRepository;
 import com.ifride.core.ride.service.RideService;
 import com.ifride.core.ride.service.validators.RideValidator;
@@ -20,15 +23,22 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,11 +53,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class RideServiceTest {
 
     @Mock private RideRepository repository;
+    @Mock private RideParticipantRepository participantRepository;
     @Mock private DriverService driverService;
     @Mock private VehicleService vehicleService;
     @Mock private RideValidator validator;
+    @Mock private RideMapper mapper;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private DateTimeUtils dateTimeUtils;
+    @Mock private Clock clock;
 
     @InjectMocks
     private RideService service;
@@ -76,6 +89,20 @@ class RideServiceTest {
         ride.setDriver(driver);
         ride.setVehicle(vehicle);
         ride.setRideStatus(RideStatus.SCHEDULED);
+        ride.setOrigin("A");
+        ride.setDestination("B");
+    }
+
+    private void stubMapperToEchoRide() {
+        given(mapper.toDto(any(Ride.class))).willAnswer(inv -> {
+            Ride r = inv.getArgument(0);
+            return new RideResponseDTO(
+                    r.getId(), null, null,
+                    r.getOrigin(), r.getDestination(),
+                    r.getPickupPoints(), r.getAvailableSeats(), r.getPrice(),
+                    r.getDepartureTime(), r.getRideStatus(), r.isRecurrent()
+            );
+        });
     }
 
     @Nested
@@ -86,7 +113,7 @@ class RideServiceTest {
         @DisplayName("Deve criar a carona com sucesso quando os dados forem válidos")
         void shouldCreateRideSuccessfully() {
             var dto = new RideRequestDTO(
-                    "v1", "A", "B", null, Instant.now().plus(2, ChronoUnit.HOURS),
+                    "v1", "A", "B", List.of("Ponto X"), Instant.now().plus(2, ChronoUnit.HOURS),
                     3, BigDecimal.TEN, false, null, null
             );
 
@@ -94,15 +121,49 @@ class RideServiceTest {
             given(vehicleService.findById("v1")).willReturn(vehicle);
             given(repository.save(any(Ride.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(dateTimeUtils.getDepartureTime(eq(dto))).willReturn(Instant.now().plus(2, ChronoUnit.HOURS));
+            stubMapperToEchoRide();
 
             var response = service.createRide("d1", dto);
 
             assertThat(response).isNotNull();
             assertThat(response.origin()).isEqualTo("A");
             assertThat(response.destination()).isEqualTo("B");
+            assertThat(response.pickupPoints()).containsExactly("Ponto X");
 
             verify(validator).validateRideCreation(driver, vehicle, dto);
             verify(repository).save(any(Ride.class));
+
+            // O mapper deve ser chamado com a Ride já preenchida pelo service
+            ArgumentCaptor<Ride> captor = ArgumentCaptor.forClass(Ride.class);
+            verify(mapper).toDto(captor.capture());
+            Ride mapped = captor.getValue();
+            assertThat(mapped.getDriver()).isSameAs(driver);
+            assertThat(mapped.getVehicle()).isSameAs(vehicle);
+            assertThat(mapped.getOrigin()).isEqualTo("A");
+            assertThat(mapped.getDestination()).isEqualTo("B");
+            assertThat(mapped.getAvailableSeats()).isEqualTo(3);
+            assertThat(mapped.getTotalSeats()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("Deve definir preço zero quando o DTO não informa preço")
+        void shouldDefaultPriceToZeroWhenNull() {
+            var dto = new RideRequestDTO(
+                    "v1", "A", "B", null, Instant.now().plus(2, ChronoUnit.HOURS),
+                    2, null, false, null, null
+            );
+
+            given(driverService.findById("d1")).willReturn(driver);
+            given(vehicleService.findById("v1")).willReturn(vehicle);
+            given(repository.save(any(Ride.class))).willAnswer(inv -> inv.getArgument(0));
+            given(dateTimeUtils.getDepartureTime(eq(dto))).willReturn(Instant.now().plus(2, ChronoUnit.HOURS));
+            stubMapperToEchoRide();
+
+            service.createRide("d1", dto);
+
+            ArgumentCaptor<Ride> captor = ArgumentCaptor.forClass(Ride.class);
+            verify(repository).save(captor.capture());
+            assertThat(captor.getValue().getPrice()).isEqualByComparingTo(BigDecimal.ZERO);
         }
     }
 
@@ -176,6 +237,43 @@ class RideServiceTest {
             verify(validator).validateDisableRecurrence(ride, driverUser);
             assertThat(ride.isRecurrent()).isFalse();
             verify(repository).save(ride);
+        }
+    }
+
+    @Nested
+    @DisplayName("Buscas paginadas")
+    class PagedQueries {
+
+        @Test
+        @DisplayName("Deve mapear cada carona da página usando o RideMapper")
+        void shouldMapEachRideInAvailablePage() {
+            given(clock.instant()).willReturn(Instant.now());
+            Pageable pageable = PageRequest.of(0, 10);
+            Page<Ride> page = new PageImpl<>(List.of(ride), pageable, 1);
+
+            given(repository.findAll(any(Specification.class), eq(pageable))).willReturn(page);
+            stubMapperToEchoRide();
+
+            var result = service.findAvailableRides(null, null, false, null, pageable);
+
+            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent().get(0).origin()).isEqualTo("A");
+            verify(mapper).toDto(ride);
+        }
+
+        @Test
+        @DisplayName("Deve mapear cada carona da página do motorista usando o RideMapper")
+        void shouldMapEachRideInDriverPage() {
+            Pageable pageable = PageRequest.of(0, 10);
+            Page<Ride> page = new PageImpl<>(List.of(ride), pageable, 1);
+            given(repository.findByDriverIdOrderByDepartureTimeDesc("d1", pageable)).willReturn(page);
+            stubMapperToEchoRide();
+
+            var result = service.findMyRidesAsDriver("d1", pageable);
+
+            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent().get(0).destination()).isEqualTo("B");
+            verify(mapper).toDto(ride);
         }
     }
 }

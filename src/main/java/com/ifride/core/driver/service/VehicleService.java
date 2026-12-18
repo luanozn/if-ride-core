@@ -5,6 +5,7 @@ import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.driver.model.dto.VehicleCreationDTO;
 import com.ifride.core.driver.model.dto.VehicleResponseDTO;
 import com.ifride.core.driver.model.entity.Vehicle;
+import com.ifride.core.driver.model.mapper.VehicleMapper;
 import com.ifride.core.driver.repository.VehicleRepository;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
@@ -21,9 +22,10 @@ public class VehicleService {
 
     private final VehicleRepository repository;
     private final DriverService driverService;
+    private final VehicleMapper mapper;
 
+    @Transactional
     public VehicleResponseDTO saveBy(VehicleCreationDTO dto, String driverId, User author) {
-        var vehicle = new Vehicle();
 
         if(!author.getId().equals(driverId)) {
             throw new ForbiddenException("Somente o próprio motorista pode criar veículos para si!");
@@ -31,19 +33,15 @@ public class VehicleService {
 
         var owner = driverService.findById(driverId);
 
-        if(repository.existsByOwnerIdAndPlate(driverId, dto.plate())) {
+        if(existsByOwnerIdAndPlate(driverId, dto.plate())) {
             throw new ConflictException("O veículo com a placa %s já existe pra o usuário %s", dto.plate(), owner.getUser().getEmail());
         }
 
-        vehicle.setModel(dto.model());
-        vehicle.setColor(dto.color());
-        vehicle.setPlate(dto.plate());
-        vehicle.setCapacity(dto.capacity());
-        vehicle.setOwner(owner);
+        Vehicle vehicle = mapper.toEntity(dto, owner);
 
         vehicle = repository.save(vehicle);
 
-        return VehicleResponseDTO.fromEntity(vehicle);
+        return mapper.toDTO(vehicle);
     }
 
     public Vehicle findById(String id) {
@@ -57,7 +55,7 @@ public class VehicleService {
 
         return repository.findByOwnerId(id)
                 .stream()
-                .map(VehicleResponseDTO::fromEntity)
+                .map(mapper::toDTO)
                 .toList();
     }
 
@@ -74,11 +72,15 @@ public class VehicleService {
             vehicle.setCapacity(0);
             vehicle.setModel("DELETED");
 
-            vehicle.setPlate("deleted_" + vehicle.getId());
+            vehicle.setPlateEncrypted(mapper.encryptPlate("deleted_" + vehicle.getId()));
         });
 
         repository.saveAllAndFlush(vehicles);
         repository.deleteAll(vehicles);
     }
 
+    @Transactional
+    public boolean existsByOwnerIdAndPlate(String driverId, String plate) {
+        return repository.existsByOwnerIdAndPlateEncrypted(driverId, mapper.encryptPlate(plate));
+    }
 }

@@ -6,6 +6,7 @@ import com.ifride.core.driver.service.VehicleService;
 import com.ifride.core.events.ride.models.RideCancelledEvent;
 import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
+import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
 import com.ifride.core.ride.model.dto.RideResponseDTO;
 import com.ifride.core.ride.model.enums.ParticipantStatus;
@@ -37,6 +38,7 @@ public class RideService {
     private final DriverService driverService;
     private final VehicleService vehicleService;
     private final RideValidator rideValidator;
+    private final RideMapper mapper;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final DateTimeUtils dateTimeUtils;
@@ -69,7 +71,7 @@ public class RideService {
 
         ride = rideRepository.save(ride);
 
-        return RideResponseDTO.fromEntity(ride);
+        return mapper.toDto(ride);
     }
 
     @Transactional
@@ -99,13 +101,13 @@ public class RideService {
 
         var specs = RideSpecs.buildFindAllSpecs(origin, destination, includeFull, minDepartureTime);
         return rideRepository.findAll(specs, pageable)
-                .map(RideResponseDTO::fromEntity);
+                .map(mapper::toDto);
     }
 
     @Transactional(readOnly = true)
     public Page<RideResponseDTO> findMyRidesAsDriver(String driverId, Pageable pageable) {
         return rideRepository.findByDriverIdOrderByDepartureTimeDesc(driverId, pageable)
-                .map(RideResponseDTO::fromEntity);
+                .map(mapper::toDto);
     }
 
     @Transactional

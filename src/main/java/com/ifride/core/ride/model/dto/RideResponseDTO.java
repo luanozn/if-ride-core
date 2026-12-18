@@ -43,19 +43,4 @@ public record RideResponseDTO(
         @Schema(description = "Flag que valida se a carona é recorrente")
         boolean isRecurrent
 ) {
-    public static RideResponseDTO fromEntity(Ride ride) {
-        return new RideResponseDTO(
-                ride.getId(),
-                DriverSummaryDTO.fromEntity(ride.getDriver()),
-                VehicleResponseDTO.fromEntity(ride.getVehicle()),
-                ride.getOrigin(),
-                ride.getDestination(),
-                ride.getPickupPoints(),
-                ride.getAvailableSeats(),
-                ride.getPrice(),
-                ride.getDepartureTime(),
-                ride.getRideStatus(),
-                ride.isRecurrent()
-        );
-    }
 }
