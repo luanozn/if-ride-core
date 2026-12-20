@@ -7,6 +7,7 @@ plugins {
 
 ext {
 	set('testcontainers.version', '1.21.4')
+	set('springCloudAwsVersion', '3.2.1')
 }
 
 group = 'com.ifride'
@@ -51,6 +52,7 @@ configurations {
 
 dependencies {
 	implementation(platform('software.amazon.awssdk:bom:2.27.21'))
+	implementation platform("io.awspring.cloud:spring-cloud-aws-dependencies:${springCloudAwsVersion}")
 	implementation 'software.amazon.awssdk:ses'
 	implementation "software.amazon.awssdk:auth"
 
