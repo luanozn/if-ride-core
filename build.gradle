@@ -58,6 +58,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'io.awspring.cloud:spring-cloud-aws-starter-secrets-manager'
 	implementation "org.springframework.retry:spring-retry"
 	implementation "io.awspring.cloud:spring-cloud-aws-starter-parameter-store:3.1.1"
 
