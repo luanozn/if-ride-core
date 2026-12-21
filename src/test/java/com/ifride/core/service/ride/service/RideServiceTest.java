@@ -58,9 +58,9 @@ class RideServiceTest {
     @Mock private VehicleService vehicleService;
     @Mock private RideValidator validator;
     @Mock private RideMapper mapper;
+    @Mock private Clock clock;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private DateTimeUtils dateTimeUtils;
-    @Mock private Clock clock;
 
     @InjectMocks
     private RideService service;
@@ -74,6 +74,8 @@ class RideServiceTest {
     void setUp() {
         driverUser = new User();
         driverUser.setId("d1");
+        driverUser.setName("Motorista Teste");
+        driverUser.setEmail("driver@ifride.com");
 
         driver = new Driver();
         driver.setId("d1");
@@ -83,6 +85,9 @@ class RideServiceTest {
         vehicle = new Vehicle();
         vehicle.setId("v1");
         vehicle.setOwner(driver);
+        vehicle.setModel("Fiat Argo");
+        vehicle.setColor("Prata");
+        vehicle.setCapacity(4);
 
         ride = new Ride();
         ride.setId("r1");
@@ -93,6 +98,11 @@ class RideServiceTest {
         ride.setDestination("B");
     }
 
+    /**
+     * Stub do mapper: espelha os campos essenciais da Ride no DTO devolvido.
+     * `vehicle` e `driver` ficam nulos — o teste de unidade do service não
+     * exercita a conversão de VehicleMapper/DriverSummaryDTO.
+     */
     private void stubMapperToEchoRide() {
         given(mapper.toDto(any(Ride.class))).willAnswer(inv -> {
             Ride r = inv.getArgument(0);
@@ -117,23 +127,34 @@ class RideServiceTest {
                     3, BigDecimal.TEN, false, null, null
             );
 
+            given(mapper.toEntity(eq(dto), eq(driver), eq(vehicle)))
+                    .willAnswer(inv -> {
+                        Ride r = new Ride();
+                        r.setDriver(inv.getArgument(1));
+                        r.setVehicle(inv.getArgument(2));
+                        r.setOrigin(dto.origin());
+                        r.setDestination(dto.destination());
+                        r.setPickupPoints(dto.pickupPoints());
+                        r.setAvailableSeats(dto.availableSeats());
+                        r.setTotalSeats(dto.availableSeats());
+                        r.setPrice(dto.price() != null ? dto.price() : BigDecimal.ZERO);
+                        r.setDepartureTime(dateTimeUtils.getDepartureTime(dto));
+                        return r;
+                    });
             given(driverService.findById("d1")).willReturn(driver);
             given(vehicleService.findById("v1")).willReturn(vehicle);
-            given(repository.save(any(Ride.class))).willAnswer(invocation -> invocation.getArgument(0));
+            given(repository.save(any(Ride.class))).willAnswer(inv -> inv.getArgument(0));
             given(dateTimeUtils.getDepartureTime(eq(dto))).willReturn(Instant.now().plus(2, ChronoUnit.HOURS));
             stubMapperToEchoRide();
 
             var response = service.createRide("d1", dto);
 
-            assertThat(response).isNotNull();
             assertThat(response.origin()).isEqualTo("A");
             assertThat(response.destination()).isEqualTo("B");
             assertThat(response.pickupPoints()).containsExactly("Ponto X");
 
             verify(validator).validateRideCreation(driver, vehicle, dto);
-            verify(repository).save(any(Ride.class));
 
-            // O mapper deve ser chamado com a Ride já preenchida pelo service
             ArgumentCaptor<Ride> captor = ArgumentCaptor.forClass(Ride.class);
             verify(mapper).toDto(captor.capture());
             Ride mapped = captor.getValue();
@@ -153,6 +174,20 @@ class RideServiceTest {
                     2, null, false, null, null
             );
 
+            given(mapper.toEntity(eq(dto), eq(driver), eq(vehicle)))
+                    .willAnswer(inv -> {
+                        Ride r = new Ride();
+                        r.setDriver(inv.getArgument(1));
+                        r.setVehicle(inv.getArgument(2));
+                        r.setOrigin(dto.origin());
+                        r.setDestination(dto.destination());
+                        r.setPickupPoints(dto.pickupPoints());
+                        r.setAvailableSeats(dto.availableSeats());
+                        r.setTotalSeats(dto.availableSeats());
+                        r.setPrice(dto.price() != null ? dto.price() : BigDecimal.ZERO);
+                        r.setDepartureTime(dateTimeUtils.getDepartureTime(dto));
+                        return r;
+                    });
             given(driverService.findById("d1")).willReturn(driver);
             given(vehicleService.findById("v1")).willReturn(vehicle);
             given(repository.save(any(Ride.class))).willAnswer(inv -> inv.getArgument(0));

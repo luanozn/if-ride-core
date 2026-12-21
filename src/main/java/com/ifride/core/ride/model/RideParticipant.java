@@ -3,6 +3,7 @@ package com.ifride.core.ride.model;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.ride.model.enums.ParticipantStatus;
 import com.ifride.core.shared.model.BaseEntity;
+import com.ifride.core.shared.services.RandomizedStringConverter;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -23,7 +24,8 @@ public class RideParticipant extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User passenger;
 
-    @Column(name = "pickup_point")
+    @Column(name = "pickup_point", nullable = false)
+    @Convert(converter = RandomizedStringConverter.class)
     private String pickupPoint;
 
     @Enumerated(EnumType.STRING)

@@ -4,6 +4,7 @@ import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.entity.Vehicle;
 import com.ifride.core.ride.model.enums.RideStatus;
 import com.ifride.core.shared.model.BaseEntity;
+import com.ifride.core.shared.services.RandomizedStringConverter;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -57,8 +58,9 @@ public class Ride extends BaseEntity {
 
     @ElementCollection
     @CollectionTable(name = "ride_pickup_points", joinColumns = @JoinColumn(name = "ride_id"))
-    @Column(name = "point_name")
     @OrderColumn(name = "point_order")
+    @Column(name = "point_name", nullable = false)
+    @Convert(converter = RandomizedStringConverter.class)
     private List<String> pickupPoints = new ArrayList<>();
 
     @Column(precision = 10, scale = 2, nullable = false)

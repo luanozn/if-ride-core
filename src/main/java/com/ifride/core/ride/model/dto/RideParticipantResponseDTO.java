@@ -18,6 +18,9 @@ public record RideParticipantResponseDTO(
         @Schema(description = "Status da solicitação (PENDING, ACCEPTED, REJECTED, CANCELLED)", example = "PENDING")
         ParticipantStatus status,
 
+        @Schema(description = "Ponto de embarque selecionado")
+        String pickupPoint,
+
         @Schema(description = "Data e hora em que a solicitação foi feita", example = "2026-01-16T10:00:00")
         Instant requestedAt
 ) { }

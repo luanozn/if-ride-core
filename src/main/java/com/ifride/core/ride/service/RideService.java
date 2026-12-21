@@ -45,29 +45,11 @@ public class RideService {
 
     @Transactional
     public RideResponseDTO createRide(String driverId, RideRequestDTO rideRequestDTO) {
-        BigDecimal finalPrice = Objects.requireNonNullElse(rideRequestDTO.price(), BigDecimal.ZERO);
-
-        var ride = new Ride();
-
         var driver = driverService.findById(driverId);
         var vehicle = vehicleService.findById(rideRequestDTO.vehicleId());
         rideValidator.validateRideCreation(driver, vehicle, rideRequestDTO);
 
-        ride.setDriver(driver);
-        ride.setVehicle(vehicle);
-        ride.setOrigin(rideRequestDTO.origin());
-        ride.setDestination(rideRequestDTO.destination());
-        ride.setAvailableSeats(rideRequestDTO.availableSeats());
-        ride.setTotalSeats(rideRequestDTO.availableSeats());
-        ride.setPickupPoints(rideRequestDTO.pickupPoints());
-        ride.setDepartureTime(dateTimeUtils.getDepartureTime(rideRequestDTO));
-        ride.setRecurrent(rideRequestDTO.isRecurrent());
-        ride.setRecurrentDay(rideRequestDTO.recurrentDay());
-        ride.setRecurrencyDeparture(rideRequestDTO.recurrencyDeparture());
-
-        if(finalPrice.compareTo(BigDecimal.ZERO) > 0) {
-            ride.setPrice(rideRequestDTO.price());
-        }
+        Ride ride = mapper.toEntity(rideRequestDTO, driver, vehicle);
 
         ride = rideRepository.save(ride);
 
