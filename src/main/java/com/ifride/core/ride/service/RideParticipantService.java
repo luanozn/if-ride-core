@@ -42,6 +42,7 @@ public class RideParticipantService {
 
     @Transactional
     public RideParticipantResponseDTO requestSeat(User author, String rideId, RideParticipantRequestDTO dto) {
+        userService.lockById(author.getId());
         var ride = rideService.findById(rideId);
 
         rideValidator.validateRequest(author, ride, dto.pickupPoint());

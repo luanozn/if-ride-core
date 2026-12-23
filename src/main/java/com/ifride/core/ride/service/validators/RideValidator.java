@@ -113,6 +113,10 @@ public class RideValidator {
             throw new BadRequestException("A carona já está no status requisitado!");
         }
 
+        if (ride.getRideStatus() == RideStatus.CANCELLED) {
+            throw new BadRequestException("Não é possível alterar o status de uma carona CANCELADA!");
+        }
+
         if(newStatus.equals(RideStatus.FINISHED) && !ride.getRideStatus().equals(RideStatus.IN_PROGRESS)) {
             throw new BadRequestException("Não é possível finalizar uma carona não iniciada!");
         }
