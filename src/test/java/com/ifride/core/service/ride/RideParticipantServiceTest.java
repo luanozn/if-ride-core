@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.service.UserService;
 import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.entity.Vehicle;
 import com.ifride.core.driver.model.enums.CnhCategory;
@@ -50,6 +51,8 @@ class RideParticipantServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private RideMapper mapper;
+    @Mock
+    private UserService userService;
 
     @InjectMocks
     private RideParticipantService service;
@@ -129,6 +132,7 @@ class RideParticipantServiceTest {
         @DisplayName("Deve aceitar participação e manter status SCHEDULED se houver vagas")
         void shouldAcceptSuccessfullyWithSeatsRemaining() {
             when(repository.findById("part-1")).thenReturn(Optional.of(participant));
+            when(repository.findPassengerIdById(any())).thenReturn(Optional.of("passenger-1"));
             when(rideService.getCurrentAvailableSeats("ride-1")).thenReturn(1);
 
             service.acceptParticipation("part-1", "driver-1");
@@ -143,6 +147,7 @@ class RideParticipantServiceTest {
         @DisplayName("Deve aceitar e atualizar para FULL quando as vagas acabarem")
         void shouldAcceptAndUpdateToFullWhenNoSeatsLeft() {
             when(repository.findById("part-1")).thenReturn(Optional.of(participant));
+            when(repository.findPassengerIdById(any())).thenReturn(Optional.of("passenger-1"));
             when(rideService.getCurrentAvailableSeats("ride-1")).thenReturn(0);
 
             service.acceptParticipation("part-1", "driver-1");
@@ -216,7 +221,7 @@ class RideParticipantServiceTest {
         @Test
         @DisplayName("Deve lançar NotFoundException quando ID não existir")
         void shouldThrowNotFound() {
-            when(repository.findById("invalido")).thenReturn(Optional.empty());
+            when(repository.findPassengerIdById("invalido")).thenReturn(Optional.empty());
 
             assertThrows(NotFoundException.class, () -> service.acceptParticipation("invalido", "driver-1"));
         }
