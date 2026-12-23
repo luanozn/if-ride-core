@@ -7,7 +7,6 @@ import com.ifride.core.events.driver.model.DriverApplicationApprovedEvent;
 import com.ifride.core.shared.audit.enums.AuditAction;
 import com.ifride.core.shared.audit.enums.TargetType;
 import com.ifride.core.shared.audit.service.AuditLogService;
-import com.ifride.core.shared.utils.HttpRequestUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.scheduling.annotation.Async;

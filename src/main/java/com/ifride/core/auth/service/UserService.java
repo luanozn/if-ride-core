@@ -49,6 +49,12 @@ public class UserService {
     }
 
     @Transactional
+    public User lockById(String id){
+        return repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Usuário %s não encontrado", id));
+    }
+
+    @Transactional
     public void deleteAccount(User author) {
         User user = repository.findById(author.getId())
                 .orElseThrow(() -> new NotFoundException("Usuário %s não encontrado", author.getId()));

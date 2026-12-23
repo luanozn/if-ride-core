@@ -20,4 +20,8 @@ public interface UserRepository extends JpaRepository<User, String>, JpaSpecific
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM users u WHERE u.role = :role AND u.status = :status")
     List<User> findAllByRoleAndStatusForUpdate(@Param("role") Role role, @Param("status") Status status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM users u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") String id);
 }

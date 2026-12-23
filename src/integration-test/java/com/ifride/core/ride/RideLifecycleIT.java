@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -34,6 +35,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.awaitility.Awaitility.await;
@@ -201,6 +206,115 @@ class RideLifecycleIT extends BaseIT {
                         var conversations = conversationRepository.findByRideId(rideId);
                         then(conversations).isNotEmpty();
                         then(conversations.get(0).isBlocked()).isTrue();
+                    });
+        }
+    }
+
+    @Nested
+    @DisplayName("Concorrência em Aceitação de Caronas Conflitantes")
+    class OverlappingRideAcceptanceConcurrency {
+
+        @Test
+        @DisplayName("Deve permitir apenas um aceite quando dois motoristas aceitam o mesmo passageiro simultaneamente em caronas conflitantes")
+        void shouldPreventConcurrentAcceptanceInOverlappingRides() throws Exception {
+            User driver2User = createUser("driver2-" + UUID.randomUUID() + "@ifride.com", Role.DRIVER);
+            Driver driver2 = createDriverTo(driver2User);
+
+            Vehicle vehicle2 = new Vehicle();
+            vehicle2.setOwner(driver2);
+            vehicle2.setModel("Hyundai HB20");
+            vehicle2.setPlateEncrypted(crypto.encrypt("XYZ9K88"));
+            vehicle2.setCapacity(4);
+            vehicleRepository.save(vehicle2);
+
+            String driver2Token = getToken(driver2User.getEmail());
+
+            Instant baseDeparture = Instant.now().plus(2, ChronoUnit.HOURS);
+
+            var ride1Request = new RideRequestDTO(
+                    vehicle.getId(), "Campus Central", "Terminal Rodoviário",
+                    List.of("Ponto A"), baseDeparture,
+                    3, BigDecimal.TEN, false, null, null
+            );
+            var ride2Request = new RideRequestDTO(
+                    vehicle2.getId(), "Campus Central", "Terminal Rodoviário",
+                    List.of("Ponto B"), baseDeparture.plus(30, ChronoUnit.MINUTES),
+                    3, BigDecimal.TEN, false, null, null
+            );
+
+            String ride1Id = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(ride1Request, createHeaders(driverToken)), RideResponseDTO.class).getBody()).id();
+            String ride2Id = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(ride2Request, createHeaders(driver2Token)), RideResponseDTO.class).getBody()).id();
+
+            var seat1Response = rest.exchange("/v1/rides/" + ride1Id + "/request-seat", HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("Ponto A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class);
+            var seat2Response = rest.exchange("/v1/rides/" + ride2Id + "/request-seat", HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("Ponto B"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class);
+
+            then(seat1Response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            then(seat2Response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+            String participant1Id = Objects.requireNonNull(seat1Response.getBody()).id();
+            String participant2Id = Objects.requireNonNull(seat2Response.getBody()).id();
+
+            CountDownLatch readyLatch = new CountDownLatch(2);
+            CountDownLatch startLatch = new CountDownLatch(1);
+
+            Callable<HttpStatusCode> acceptFirstRide = () -> {
+                readyLatch.countDown();
+                startLatch.await(5, TimeUnit.SECONDS);
+                return rest.exchange(
+                        "/v1/ride-participant/" + participant1Id + "/accept",
+                        HttpMethod.PATCH,
+                        new HttpEntity<>(createHeaders(driverToken)),
+                        Void.class
+                ).getStatusCode();
+            };
+
+            Callable<HttpStatusCode> acceptSecondRide = () -> {
+                readyLatch.countDown();
+                startLatch.await(5, TimeUnit.SECONDS);
+                return rest.exchange(
+                        "/v1/ride-participant/" + participant2Id + "/accept",
+                        HttpMethod.PATCH,
+                        new HttpEntity<>(createHeaders(driver2Token)),
+                        Void.class
+                ).getStatusCode();
+            };
+
+            List<HttpStatusCode> statuses;
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                var futureOne = executor.submit(acceptFirstRide);
+                var futureTwo = executor.submit(acceptSecondRide);
+
+                then(readyLatch.await(5, TimeUnit.SECONDS)).isTrue();
+                startLatch.countDown();
+
+                statuses = List.of(
+                        futureOne.get(10, TimeUnit.SECONDS),
+                        futureTwo.get(10, TimeUnit.SECONDS)
+                );
+            }
+
+            then(statuses).containsExactlyInAnyOrder(HttpStatus.NO_CONTENT, HttpStatus.CONFLICT);
+
+            await().atMost(Duration.ofSeconds(5))
+                    .pollInterval(Duration.ofMillis(100))
+                    .untilAsserted(() -> {
+                        var updatedParticipant1 = participantRepository.findById(participant1Id).orElseThrow();
+                        var updatedParticipant2 = participantRepository.findById(participant2Id).orElseThrow();
+
+                        then(List.of(updatedParticipant1.getParticipantStatus(), updatedParticipant2.getParticipantStatus()))
+                                .containsExactlyInAnyOrder(ParticipantStatus.ACCEPTED, ParticipantStatus.REJECTED);
+
+                        var updatedRide1 = rideRepository.findById(ride1Id).orElseThrow();
+                        var updatedRide2 = rideRepository.findById(ride2Id).orElseThrow();
+
+                        then(List.of(updatedRide1.getAvailableSeats(), updatedRide2.getAvailableSeats()))
+                                .containsExactlyInAnyOrder(2, 3);
                     });
         }
     }

@@ -28,7 +28,11 @@ public class RideParticipantValidator {
     public void validateRequest(User author, Ride ride, String pickupPoint) {
         checkActiveParticipant(ride, author);
         checkRideAvailability(ride);
-        checkTimeConflict(author, ride.getDepartureTime());
+        checkTimeConflict(
+                author,
+                ride.getDepartureTime(),
+                "Conflito de horário detectado. Você já possui outra carona próxima a este horário."
+        );
         checkOwnership(author, ride);
         checkPickupPointInRide(ride, pickupPoint);
         checkDepartureTime(ride.getDepartureTime());
@@ -38,7 +42,12 @@ public class RideParticipantValidator {
         checkRiderValidating(participant, driverId);
         checkRequestNotProcessed(participant);
         checkDepartureTime(participant.getRide().getDepartureTime());
-        checkRideStatusForAcceptance(participant.getRide()); // NOVO
+        checkRideStatusForAcceptance(participant.getRide());
+        checkTimeConflict(
+                participant.getPassenger(),
+                participant.getRide().getDepartureTime(),
+                "Conflito de horário detectado. O passageiro já foi aceito em outra carona próxima a este horário."
+        );
     }
 
     public void validateRejection(RideParticipant participant, String driverId) {
@@ -50,7 +59,7 @@ public class RideParticipantValidator {
         checkPassengerCancelling(participant, passengerId);
         checkDepartureTime(participant.getRide().getDepartureTime());
         checkParticipantStatus(participant);
-        checkRideStatusForCancellation(participant.getRide()); // NOVO
+        checkRideStatusForCancellation(participant.getRide());
     }
 
     public void validateUserDeletion(User user) {
@@ -93,11 +102,11 @@ public class RideParticipantValidator {
         }
     }
 
-    private void checkTimeConflict(User user, Instant departure) {
+    private void checkTimeConflict(User user, Instant departure, String message) {
         var start = departure.minus(1, ChronoUnit.HOURS);
         var end = departure.plus(1, ChronoUnit.HOURS);
         if (rideParticipantRepository.hasConflict(user, start, end)) {
-            throw new ConflictException("Conflito de horário detectado. Você já possui outra carona próxima a este horário.");
+            throw new ConflictException(message);
         }
     }
 

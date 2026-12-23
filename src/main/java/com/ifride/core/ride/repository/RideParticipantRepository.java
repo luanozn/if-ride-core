@@ -8,6 +8,7 @@ import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -92,6 +93,9 @@ public interface RideParticipantRepository extends JpaRepository<RideParticipant
         )
     """)
     void cancelAllActiveParticipantsByRideId(@Param("rideId") String rideId);
+
+    @Query("SELECT rp.passenger.id FROM RideParticipant rp WHERE rp.id = :id")
+    Optional<String> findPassengerIdById(@Param("id") String id);
 
     Page<RideParticipant> findByRideIdAndParticipantStatusIn(String rideId, List<ParticipantStatus> statuses, Pageable pageable);
 

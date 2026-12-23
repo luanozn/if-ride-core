@@ -2,6 +2,7 @@ package com.ifride.core.ride.service;
 
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.model.enums.Role;
+import com.ifride.core.auth.service.UserService;
 import com.ifride.core.events.ride.models.RideParticipationAcceptedEvent;
 import com.ifride.core.events.ride.models.RideParticipationCancelledEvent;
 import com.ifride.core.events.ride.models.RideParticipationRejectedEvent;
@@ -37,6 +38,7 @@ public class RideParticipantService {
     private final RideService rideService;
     private final RideParticipantValidator rideValidator;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserService userService;
 
     @Transactional
     public RideParticipantResponseDTO requestSeat(User author, String rideId, RideParticipantRequestDTO dto) {
@@ -55,13 +57,16 @@ public class RideParticipantService {
 
     @Transactional
     public void acceptParticipation(String participantId, String driverId) {
+        String passengerId = repository.findPassengerIdById(participantId)
+                .orElseThrow(() -> new NotFoundException("Solicitação não encontrada."));
+        userService.lockById(passengerId);
+
         var participant = getById(participantId);
 
         var ride = participant.getRide();
 
         rideValidator.validateAcceptance(participant, driverId);
 
-        String passengerId = participant.getPassenger().getId();
         String passengerName = participant.getPassenger().getName();
         String rideId = ride.getId();
         String rideDriverId = ride.getDriver().getId();
