@@ -134,8 +134,8 @@ public class RideParticipantService {
     }
 
 
-    public boolean existsByRideIdAndPassengerIdAndParticipantStatus(String rideId, String passengerId, ParticipantStatus status) {
-        return repository.existsByRideIdAndPassengerIdAndParticipantStatusIn(rideId, passengerId, List.of(status));
+    public boolean existsByRideIdAndPassengerIdAndParticipantStatus(String rideId, String passengerId, List<ParticipantStatus> statuses) {
+        return repository.existsByRideIdAndPassengerIdAndParticipantStatusIn(rideId, passengerId, statuses);
     }
 
     private void validateRequester(User author, Ride ride) {

@@ -5,6 +5,7 @@ import com.ifride.core.ride.model.enums.ParticipantStatus;
 import com.ifride.core.ride.service.RideParticipantService;
 import com.ifride.core.ride.service.RideService;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +23,7 @@ public class ChatValidator {
 
     public void validateUserInRide(String rideId, String senderId) {
         boolean isParticipant = participantService
-                .existsByRideIdAndPassengerIdAndParticipantStatus(rideId, senderId, ParticipantStatus.ACCEPTED);
+                .existsByRideIdAndPassengerIdAndParticipantStatus(rideId, senderId, List.of(ParticipantStatus.ACCEPTED, ParticipantStatus.CANCELLED));
         boolean isDriver = rideService.isDriverOfRide(senderId, rideId);
 
         if (!isParticipant && !isDriver) {
