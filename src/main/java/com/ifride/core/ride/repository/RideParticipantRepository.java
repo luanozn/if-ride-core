@@ -97,6 +97,15 @@ public interface RideParticipantRepository extends JpaRepository<RideParticipant
     @Query("SELECT rp.passenger.id FROM RideParticipant rp WHERE rp.id = :id")
     Optional<String> findPassengerIdById(@Param("id") String id);
 
+    @Modifying
+    @Query("""
+    UPDATE RideParticipant rp
+    SET rp.participantStatus = com.ifride.core.ride.model.enums.ParticipantStatus.REJECTED
+    WHERE rp.ride.id = :rideId
+    AND rp.participantStatus = com.ifride.core.ride.model.enums.ParticipantStatus.PENDING
+""")
+    int cancelPendingByRideId(@Param("rideId") String rideId);
+
     Page<RideParticipant> findByRideIdAndParticipantStatusIn(String rideId, List<ParticipantStatus> statuses, Pageable pageable);
 
     Page<RideParticipant> findByRideId(String rideId, Pageable pageable);

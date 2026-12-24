@@ -103,6 +103,7 @@ public class RideService {
         rideValidator.validateRideUpdate(ride, requester,RideStatus.IN_PROGRESS);
 
         updateStatus(rideId, RideStatus.IN_PROGRESS);
+        rideParticipantRepository.cancelPendingByRideId(rideId);
     }
 
     @Transactional
