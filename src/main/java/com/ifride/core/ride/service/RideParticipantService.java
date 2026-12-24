@@ -122,7 +122,7 @@ public class RideParticipantService {
         participant.setParticipantStatus(ParticipantStatus.CANCELLED);
         repository.save(participant);
 
-        eventPublisher.publishEvent(new RideParticipationCancelledEvent(participant.getRide().getDriver().getId(), participant.getRide().getId()));
+        eventPublisher.publishEvent(new RideParticipationCancelledEvent(participant.getRide().getDriver().getId(), participant.getRide().getId(), participantId));
     }
 
     public Page<RideParticipantResponseDTO> findBy(User author, String rideId, List<ParticipantStatus> statuses, Pageable pageable) {

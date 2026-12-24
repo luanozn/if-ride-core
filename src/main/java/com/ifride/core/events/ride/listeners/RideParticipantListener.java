@@ -55,6 +55,12 @@ public class RideParticipantListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleParticipationCancelled(RideParticipationCancelledEvent event) {
         log.info("Passageiro cancelou participação na carona {}. Motorista {} deve ser notificado.", event.rideId(), event.driverId());
-        // TODO: enviar push notification ao motorista quando disponível
+        blockChats(event.rideId(), event.passengerId());
+    }
+
+    private void blockChats(String rideId, String passengerId) {
+        var conversation = conversationService.getConversationsByRideAndParticipant(rideId, passengerId);
+        conversation.setBlocked(true);
+        conversationService.save(conversation);
     }
 }

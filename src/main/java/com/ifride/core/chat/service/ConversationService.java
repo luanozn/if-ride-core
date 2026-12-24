@@ -68,6 +68,10 @@ public class ConversationService {
         return conversationRepository.findByRideId(rideId);
     }
 
+    public Conversation getConversationsByRideAndParticipant(String rideId, String participantId) {
+        return conversationRepository.findByRideIdAndPassengerId(rideId, participantId);
+    }
+
     public Conversation save(Conversation conversation) {
         return conversationRepository.save(conversation);
     }
