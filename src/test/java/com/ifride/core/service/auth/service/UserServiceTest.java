@@ -4,6 +4,7 @@ import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.repository.UserRepository;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.auth.utils.UserValidator;
+import com.ifride.core.events.user.model.UserDeletedEvent;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.shared.services.DeterministicEncryptorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,7 +95,10 @@ class UserServiceTest {
             userService.deleteAccount(user);
 
             verify(crypto).encrypt(USER_ID);
-            verify(repository).delete(user);
+            var inOrder = inOrder(repository, eventPublisher);
+            inOrder.verify(repository).saveAndFlush(user);
+            inOrder.verify(eventPublisher).publishEvent(new UserDeletedEvent(USER_ID));
+            inOrder.verify(repository).delete(user);
 
             assertThat(user)
                     .extracting(User::getId, User::getName, User::getEmail, User::getCpfEncrypted)

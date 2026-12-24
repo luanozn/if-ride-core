@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,6 +55,7 @@ class RideListenerTest {
         ride.setVehicle(vehicle);
 
         event = new RideFinishedEvent("ride-1");
+        given(conversationService.getConversationsByRide("ride-1")).willReturn(List.of());
     }
 
     @Nested

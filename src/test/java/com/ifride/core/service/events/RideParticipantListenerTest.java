@@ -1,5 +1,6 @@
 package com.ifride.core.events.ride.listeners;
 
+import com.ifride.core.chat.model.entity.Conversation;
 import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.events.ride.models.RideParticipationAcceptedEvent;
 import com.ifride.core.events.ride.models.RideParticipationCancelledEvent;
@@ -20,6 +21,8 @@ import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -84,10 +87,28 @@ class RideParticipantListenerTest {
         }
 
         @Test
-        @DisplayName("Deve processar o cancelamento sem erros (preparado para push notifications futuras)")
+        @DisplayName("Deve bloquear conversa quando passageiro aceito cancela a participação")
         void shouldProcessCancellation() {
-            var event = new RideParticipationCancelledEvent("driver-1", "ride-1");
+            var event = new RideParticipationCancelledEvent("driver-1", "ride-1", "passenger-1", true);
+            var conversation = new Conversation();
+            given(conversationService.getConversationByRideAndPassenger("ride-1", "passenger-1"))
+                    .willReturn(conversation);
+
             listener.handleParticipationCancelled(event);
+
+            assertThat(conversation.isBlocked()).isTrue();
+            verify(conversationService).save(conversation);
+        }
+
+        @Test
+        @DisplayName("Não deve buscar conversa quando a participação cancelada ainda estava pendente")
+        void shouldSkipChatBlockingWhenPendingRequestIsCancelled() {
+            listener.handleParticipationCancelled(
+                    new RideParticipationCancelledEvent("driver-1", "ride-1", "passenger-1", false)
+            );
+
+            verify(conversationService, never())
+                    .getConversationByRideAndPassenger("ride-1", "passenger-1");
         }
     }
 }

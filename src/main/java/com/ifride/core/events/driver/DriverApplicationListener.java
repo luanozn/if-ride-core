@@ -9,13 +9,9 @@ import com.ifride.core.shared.audit.enums.TargetType;
 import com.ifride.core.shared.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-
-import static org.springframework.transaction.annotation.Propagation.REQUIRES_NEW;
 
 @Log4j2
 @Component
@@ -25,9 +21,7 @@ public class DriverApplicationListener {
     private final UserService userService;
     private final AuditLogService auditLogService;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async
-    @Transactional(propagation = REQUIRES_NEW)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleDriverCreation(DriverApplicationApprovedEvent event) {
         log.info("Creating driver for event: {}", event.toString());
         driverService.saveFromDriverRequest(event.driverApplication());

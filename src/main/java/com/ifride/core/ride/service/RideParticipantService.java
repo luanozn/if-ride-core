@@ -111,7 +111,8 @@ public class RideParticipantService {
 
         rideValidator.validateCancelling(participant, passengerId);
 
-        if (participant.getParticipantStatus() == ParticipantStatus.ACCEPTED) {
+        boolean wasAccepted = participant.getParticipantStatus() == ParticipantStatus.ACCEPTED;
+        if (wasAccepted) {
             rideService.incrementAvailableSeats(participant.getRide());
 
             if (participant.getRide().getRideStatus() == RideStatus.FULL) {
@@ -122,7 +123,12 @@ public class RideParticipantService {
         participant.setParticipantStatus(ParticipantStatus.CANCELLED);
         repository.save(participant);
 
-        eventPublisher.publishEvent(new RideParticipationCancelledEvent(participant.getRide().getDriver().getId(), participant.getRide().getId(), participantId));
+        eventPublisher.publishEvent(new RideParticipationCancelledEvent(
+                participant.getRide().getDriver().getId(),
+                participant.getRide().getId(),
+                participant.getPassenger().getId(),
+                wasAccepted
+        ));
     }
 
     public Page<RideParticipantResponseDTO> findBy(User author, String rideId, List<ParticipantStatus> statuses, Pageable pageable) {
