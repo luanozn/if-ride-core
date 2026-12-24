@@ -68,8 +68,9 @@ public class ConversationService {
         return conversationRepository.findByRideId(rideId);
     }
 
-    public Conversation getConversationsByRideAndParticipant(String rideId, String participantId) {
-        return conversationRepository.findByRideIdAndPassengerId(rideId, participantId);
+    public Conversation getConversationByRideAndPassenger(String rideId, String passengerId) {
+        return conversationRepository.findByRideIdAndPassengerId(rideId, passengerId)
+                .orElseThrow(() -> new NotFoundException("A conversa do passageiro nesta carona não foi encontrada."));
     }
 
     public Conversation save(Conversation conversation) {

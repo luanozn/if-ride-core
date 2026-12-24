@@ -188,7 +188,12 @@ class RideParticipantServiceTest {
 
             assertEquals(ParticipantStatus.CANCELLED, participant.getParticipantStatus());
             verify(rideService).incrementAvailableSeats(ride);
-            verify(eventPublisher).publishEvent(any(RideParticipationCancelledEvent.class));
+            verify(eventPublisher).publishEvent(new RideParticipationCancelledEvent(
+                    "driver-1",
+                    "ride-1",
+                    "passenger-1",
+                    true
+            ));
         }
 
         @Test
@@ -212,6 +217,12 @@ class RideParticipantServiceTest {
             service.cancelParticipation("part-1", "passenger-1");
 
             verify(rideService, never()).incrementAvailableSeats(any());
+            verify(eventPublisher).publishEvent(new RideParticipationCancelledEvent(
+                    "driver-1",
+                    "ride-1",
+                    "passenger-1",
+                    false
+            ));
         }
     }
 

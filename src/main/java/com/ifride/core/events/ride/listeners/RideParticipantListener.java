@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -22,8 +21,7 @@ public class RideParticipantListener {
     private final RideParticipantRepository participantRepository;
     private final ConversationService conversationService;
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleParticipationAccepted(RideParticipationAcceptedEvent event) {
         Instant startTime = event.departureTime().minus(1, ChronoUnit.HOURS);
         Instant endTime = event.departureTime().plus(1, ChronoUnit.HOURS);
@@ -44,22 +42,22 @@ public class RideParticipantListener {
         );
     }
 
-    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleParticipationRejected(RideParticipationRejectedEvent event) {
         log.info("Solicitação do passageiro {} na carona {} foi rejeitada.", event.passengerId(), event.rideId());
         // TODO: enviar push notification ao passageiro quando disponível
     }
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleParticipationCancelled(RideParticipationCancelledEvent event) {
         log.info("Passageiro cancelou participação na carona {}. Motorista {} deve ser notificado.", event.rideId(), event.driverId());
-        blockChats(event.rideId(), event.passengerId());
+        if (event.hadConversation()) {
+            blockChats(event.rideId(), event.passengerId());
+        }
     }
 
     private void blockChats(String rideId, String passengerId) {
-        var conversation = conversationService.getConversationsByRideAndParticipant(rideId, passengerId);
+        var conversation = conversationService.getConversationByRideAndPassenger(rideId, passengerId);
         conversation.setBlocked(true);
         conversationService.save(conversation);
     }

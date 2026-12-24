@@ -24,8 +24,7 @@ public class RideListener {
     private final EmailService emailService;
 
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleRideFinished(RideFinishedEvent event) {
         log.info("Ride finished: {}", event.rideId());
         var ride = rideService.findById(event.rideId());
@@ -34,14 +33,17 @@ public class RideListener {
         blockChats(event.rideId());
     }
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleRideCancelled(RideCancelledEvent event) {
-        log.info("Ride cancelled: {}. Blocking chats and sending emails...", event.rideId());
+        log.info("Ride cancelled: {}. Blocking chats...", event.rideId());
 
         blockChats(event.rideId());
         createNextRecurrencyIfNeeded(rideService.findById(event.rideId()));
+    }
 
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void sendRideCancelledEmails(RideCancelledEvent event) {
         for (String email : event.passengerEmails()) {
             try {
                 emailService.sendRideCancelledEmail(email, event.origin(), event.destination());

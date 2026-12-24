@@ -68,9 +68,8 @@ public class UserService {
         user.setCpfEncrypted(cryptoService.encrypt(user.getId()));
 
         repository.saveAndFlush(user);
-        repository.delete(user);
-
         eventPublisher.publishEvent(new UserDeletedEvent(user.getId()));
+        repository.delete(user);
     }
 
     public Page<UserDto> findAll(Role role, String search, Pageable pageable) {
