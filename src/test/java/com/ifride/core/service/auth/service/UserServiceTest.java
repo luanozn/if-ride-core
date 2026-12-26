@@ -2,6 +2,7 @@ package com.ifride.core.service.auth.service;
 
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.repository.UserRepository;
+import com.ifride.core.auth.service.UserDataCleanupService;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.auth.utils.UserValidator;
 import com.ifride.core.shared.exceptions.api.NotFoundException;

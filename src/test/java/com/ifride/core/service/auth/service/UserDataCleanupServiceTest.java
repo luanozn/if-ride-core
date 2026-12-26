@@ -4,6 +4,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import com.ifride.core.auth.repository.ActionTokenRepository;
+import com.ifride.core.auth.service.UserDataCleanupService;
 import com.ifride.core.chat.repository.ChatMessageRepository;
 import com.ifride.core.chat.repository.ConversationRepository;
 import com.ifride.core.driver.model.entity.DriverApplication;
