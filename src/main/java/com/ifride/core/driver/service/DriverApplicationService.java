@@ -1,34 +1,32 @@
 package com.ifride.core.driver.service;
 
-import com.ifride.core.driver.model.dto.CnhSecurityNumberDTO;
-import com.ifride.core.driver.model.enums.CnhCategory;
-import com.ifride.core.shared.services.DeterministicEncryptorService;
+import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.service.UserService;
+import com.ifride.core.driver.model.dto.CnhSecurityNumberDTO;
 import com.ifride.core.driver.model.dto.DriverApplicationRejectionDTO;
 import com.ifride.core.driver.model.dto.DriverApplicationRequestDTO;
 import com.ifride.core.driver.model.dto.DriverApplicationSummaryDTO;
 import com.ifride.core.driver.model.entity.DriverApplication;
-import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.driver.model.enums.DriverApplicationStatus;
 import com.ifride.core.driver.model.mapper.DriverMapper;
 import com.ifride.core.driver.repository.DriverApplicationRepository;
 import com.ifride.core.driver.repository.specs.DriverApplicationSpecs;
+import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.validators.DriverApplicationValidator;
-import com.ifride.core.events.driver.model.DriverApplicationApprovedEvent;
+import com.ifride.core.shared.audit.enums.AuditAction;
+import com.ifride.core.shared.audit.enums.TargetType;
+import com.ifride.core.shared.audit.service.AuditLogService;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
+import com.ifride.core.shared.services.DeterministicEncryptorService;
 import jakarta.transaction.Transactional;
-
-import java.time.LocalDate;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
 import java.util.Optional;
-import java.util.UUID;
 
 import static com.ifride.core.driver.model.enums.DriverApplicationStatus.*;
 
@@ -41,8 +39,8 @@ public class DriverApplicationService {
     private final UserService userService;
     private final DriverMapper mapper;
     private final DeterministicEncryptorService crypto;
-
-    private final ApplicationEventPublisher eventPublisher;
+    private final DriverService driverService;
+    private final AuditLogService auditLogService;
     private final DriverApplicationValidator driverApplicationValidator;
 
 
@@ -60,7 +58,16 @@ public class DriverApplicationService {
     public DriverApplicationSummaryDTO approveDriverApplication(User author, String userId) {
         var application = changeDriverApplicationStatus(userId, APPROVED, author, null);
 
-        eventPublisher.publishEvent(new DriverApplicationApprovedEvent(application, author));
+        driverService.saveFromDriverRequest(application);
+        userService.updateUserRole(application.getRequester(), Role.DRIVER);
+        auditLogService.logAction(
+                AuditAction.CREATE,
+                author.getId(),
+                TargetType.DRIVER,
+                "SYSTEM",
+                null
+        );
+
         return mapper.toDto(application, author);
     }
 
@@ -76,25 +83,6 @@ public class DriverApplicationService {
         var application = repository.findById(applicationId).orElseThrow(() -> new NotFoundException("Não foi possível encontrar uma solicitação com o id %s", applicationId));
         driverApplicationValidator.checkOwnership(author, application.getRequester());
         repository.delete(application);
-    }
-
-    @Transactional
-    public void deleteIfPresentByUser(String userId) {
-        List<DriverApplication> applications = repository.findByUserId(userId);
-        if(applications.isEmpty()) {
-            return;
-        }
-
-        List<DriverApplication> anonymizedApps = applications.stream().map(application -> {
-            application.setCnhNumberEncrypted(crypto.encrypt(UUID.randomUUID().toString()));
-            application.setCnhSecurityNumberEncrypted(null);
-            application.setCnhCategory(CnhCategory.DELETED);
-            application.setCnhExpiration(LocalDate.of(1900, 1, 1));
-            return application;
-        }).toList();
-
-        repository.saveAllAndFlush(anonymizedApps);
-        repository.deleteAll(applications);
     }
 
     public CnhSecurityNumberDTO findByDriverApplication(String applicationId) {

@@ -74,6 +74,11 @@ public class RateLimitService {
                 .build();
     }
 
+    /** For tests only — limpa todos os buckets em memória. */
+    public void clearAll() {
+        buckets.invalidateAll();
+    }
+
     private TimeMeter clockTimeMeter() {
         return new TimeMeter() {
             @Override

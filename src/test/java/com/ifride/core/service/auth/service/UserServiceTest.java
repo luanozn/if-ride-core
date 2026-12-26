@@ -2,6 +2,7 @@ package com.ifride.core.service.auth.service;
 
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.repository.UserRepository;
+import com.ifride.core.auth.service.UserDataCleanupService;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.auth.utils.UserValidator;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,7 +41,7 @@ class UserServiceTest {
     DeterministicEncryptorService crypto;
 
     @Mock
-    ApplicationEventPublisher eventPublisher;
+    UserDataCleanupService userDataCleanupService;
 
     @InjectMocks
     UserService userService;
@@ -93,7 +94,10 @@ class UserServiceTest {
             userService.deleteAccount(user);
 
             verify(crypto).encrypt(USER_ID);
-            verify(repository).delete(user);
+            var inOrder = inOrder(repository, userDataCleanupService);
+            inOrder.verify(repository).saveAndFlush(user);
+            inOrder.verify(userDataCleanupService).cleanup(USER_ID);
+            inOrder.verify(repository).delete(user);
 
             assertThat(user)
                     .extracting(User::getId, User::getName, User::getEmail, User::getCpfEncrypted)

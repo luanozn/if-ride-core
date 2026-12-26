@@ -1,10 +1,10 @@
 package com.ifride.core.ride.service;
 
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.VehicleService;
 import com.ifride.core.events.ride.models.RideCancelledEvent;
-import com.ifride.core.events.ride.models.RideFinishedEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
@@ -20,21 +20,22 @@ import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.shared.utils.DateTimeUtils;
 import java.time.Clock;
 import java.time.Instant;
+import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
-import java.math.BigDecimal;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+@Log4j2
 @Service
 @RequiredArgsConstructor
 public class RideService {
 
     private final RideRepository rideRepository;
     private final RideParticipantRepository rideParticipantRepository;
+    private final ConversationService conversationService;
     private final DriverService driverService;
     private final VehicleService vehicleService;
     private final RideValidator rideValidator;
@@ -112,7 +113,8 @@ public class RideService {
         rideValidator.validateRideUpdate(ride, requester,RideStatus.FINISHED);
 
         updateStatus(rideId, RideStatus.FINISHED);
-        eventPublisher.publishEvent(new RideFinishedEvent(ride.getId()));
+        conversationService.blockConversationsForRide(rideId);
+        createNextRecurrencyIfNeeded(ride);
     }
 
     @Transactional
@@ -155,8 +157,21 @@ public class RideService {
 
         updateStatus(rideId, RideStatus.CANCELLED);
         rideParticipantRepository.cancelAllActiveParticipantsByRideId(rideId);
+        conversationService.blockConversationsForRide(rideId);
+        createNextRecurrencyIfNeeded(ride);
 
         eventPublisher.publishEvent(new RideCancelledEvent(rideId, emails, ride.getOrigin(), ride.getDestination()));
+    }
+
+    private void createNextRecurrencyIfNeeded(Ride ride) {
+        if (ride.isRecurrent()) {
+            try {
+                var request = RideRequestDTO.fromRideForRecurrency(ride);
+                createRide(ride.getDriver().getId(), request);
+            } catch (Exception e) {
+                log.warn("Falha ao criar recorrência para a carona {}. Cancelamento/finalização prossegue.", ride.getId(), e);
+            }
+        }
     }
 
     public boolean isDriverOfRide(String userId, String rideId) {

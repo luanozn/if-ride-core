@@ -1,6 +1,7 @@
 package com.ifride.core.service.driver.application;
 
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.driver.model.dto.DriverApplicationRejectionDTO;
 import com.ifride.core.driver.model.dto.DriverApplicationRequestDTO;
@@ -10,8 +11,11 @@ import com.ifride.core.driver.model.enums.DriverApplicationStatus;
 import com.ifride.core.driver.model.mapper.DriverMapper;
 import com.ifride.core.driver.repository.DriverApplicationRepository;
 import com.ifride.core.driver.service.DriverApplicationService;
+import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.validators.DriverApplicationValidator;
-import com.ifride.core.events.driver.model.DriverApplicationApprovedEvent;
+import com.ifride.core.shared.audit.enums.AuditAction;
+import com.ifride.core.shared.audit.enums.TargetType;
+import com.ifride.core.shared.audit.service.AuditLogService;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
@@ -21,7 +25,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -44,13 +47,14 @@ class DriverApplicationServiceTest {
     private UserService userService;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
-
-    @Mock
     private DriverMapper mapper;
 
     @Mock
     private DriverApplicationValidator validator;
+    @Mock
+    private DriverService driverService;
+    @Mock
+    private AuditLogService auditLogService;
 
     @Test
     @DisplayName("Create: Deve delegar validação e salvar com sucesso")
@@ -91,12 +95,14 @@ class DriverApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Approve: Deve aprovar e disparar evento após validar status")
+    @DisplayName("Approve: Deve criar o motorista e alterar o papel na mesma operação")
     void approveDriverApplication_Success() {
         String userId = "user-id-123";
         User author = new User();
+        author.setId("admin-1");
         author.setCpfEncrypted("36900423051");
         User requester = new User();
+        requester.setId(userId);
         requester.setCpfEncrypted("36900423051");
         DriverApplication pendingApp = new DriverApplication();
         pendingApp.setApplicationStatus(DriverApplicationStatus.PENDING);
@@ -109,8 +115,12 @@ class DriverApplicationServiceTest {
         service.approveDriverApplication(author, userId);
 
         verify(validator).validateDriverApplicationStatusChange(pendingApp, DriverApplicationStatus.APPROVED);
-        verify(eventPublisher).publishEvent(any(DriverApplicationApprovedEvent.class));
         verify(repository).save(pendingApp);
+        verify(driverService).saveFromDriverRequest(pendingApp);
+        verify(userService).updateUserRole(requester, Role.DRIVER);
+        verify(auditLogService).logAction(
+                AuditAction.CREATE, "admin-1", TargetType.DRIVER, "SYSTEM", null
+        );
     }
 
     @Test
@@ -130,7 +140,7 @@ class DriverApplicationServiceTest {
                 service.approveDriverApplication(new User(), userId)
         );
 
-        verify(eventPublisher, never()).publishEvent(any());
+        verifyNoInteractions(driverService, auditLogService);
     }
 
     @Test
