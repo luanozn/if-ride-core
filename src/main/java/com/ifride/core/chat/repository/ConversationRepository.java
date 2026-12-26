@@ -1,7 +1,6 @@
 package com.ifride.core.chat.repository;
 
 import com.ifride.core.chat.model.entity.Conversation;
-import com.ifride.core.ride.model.Ride;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -33,5 +32,5 @@ public interface ConversationRepository extends JpaRepository<Conversation, Stri
 
     List<Conversation> findByRideId(String rideId);
 
-    Conversation findByRideIdAndPassengerId(String rideId, String passengerId);
+    Optional<Conversation> findByRideIdAndPassengerId(String rideId, String passengerId);
 }

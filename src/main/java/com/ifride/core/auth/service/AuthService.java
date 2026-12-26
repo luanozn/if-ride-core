@@ -19,6 +19,7 @@ public class AuthService {
     private final UserRepository repository;
     private final UserMapper userMapper;
     private final UserValidator userValidator;
+    private final EmailVerificationTokenService emailVerificationTokenService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -26,6 +27,7 @@ public class AuthService {
         userValidator.validateUser(registerRequest);
 
         var saved = repository.save(userMapper.userFromRegisterRequest(registerRequest, Role.PASSENGER));
+        emailVerificationTokenService.generateTokenAndSendEmail(saved);
         eventPublisher.publishEvent(new UserRegisteredEvent(saved.getId()));
 
         return saved;

@@ -6,15 +6,13 @@ import com.ifride.core.chat.repository.ChatMessageRepository;
 import com.ifride.core.chat.repository.ConversationRepository;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
 
 @Service
-@Log4j2
 @RequiredArgsConstructor
 public class ConversationService {
 
@@ -22,6 +20,7 @@ public class ConversationService {
     private final ChatMessageRepository chatMessageRepository;
     private final ChatAndConversationMapper mapper;
 
+    @Transactional
     public void createIfAbsent(
             String rideId,
             String driverId, String driverName,
@@ -33,12 +32,8 @@ public class ConversationService {
             return;
         }
 
-        try {
-            Conversation conv = mapper.from(rideId, driverId, driverName, passengerId, passengerName);
-            conversationRepository.saveAndFlush(conv);
-        } catch (DataIntegrityViolationException e) {
-            log.info("Ocorreu um erro de concorrência ao tentar criar a conversa.");
-        }
+        Conversation conv = mapper.from(rideId, driverId, driverName, passengerId, passengerName);
+        conversationRepository.saveAndFlush(conv);
     }
 
     public void updateLastMessage(String rideId, String sender, String recipient, String content) {
@@ -68,8 +63,17 @@ public class ConversationService {
         return conversationRepository.findByRideId(rideId);
     }
 
-    public Conversation getConversationsByRideAndParticipant(String rideId, String participantId) {
-        return conversationRepository.findByRideIdAndPassengerId(rideId, participantId);
+    @Transactional
+    public void blockConversationsForRide(String rideId) {
+        getConversationsByRide(rideId).forEach(conversation -> {
+            conversation.setBlocked(true);
+            conversationRepository.save(conversation);
+        });
+    }
+
+    public Conversation getConversationByRideAndPassenger(String rideId, String passengerId) {
+        return conversationRepository.findByRideIdAndPassengerId(rideId, passengerId)
+                .orElseThrow(() -> new NotFoundException("A conversa do passageiro nesta carona não foi encontrada."));
     }
 
     public Conversation save(Conversation conversation) {

@@ -6,12 +6,12 @@ import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.model.mapper.UserMapper;
 import com.ifride.core.auth.repository.UserRepository;
 import com.ifride.core.auth.service.AuthService;
+import com.ifride.core.auth.service.EmailVerificationTokenService;
 import com.ifride.core.auth.utils.UserValidator;
 import com.ifride.core.events.user.model.UserRegisteredEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,14 +33,16 @@ class AuthServiceTest {
     @Mock
     UserValidator userValidator;
     @Mock
+    EmailVerificationTokenService emailVerificationTokenService;
+    @Mock
     ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     AuthService authService;
 
     @Test
-    @DisplayName("Deve registrar usuário, salvar no banco e publicar evento de registro")
-    void shouldRegisterAndPublishEvent() {
+    @DisplayName("Deve criar o token de verificação na transação do cadastro")
+    void shouldRegisterAndCreateVerificationToken() {
         var request = new RegisterRequestDTO("teste@email.com", "senha123", "Teste", "05344063008", LocalDate.now());
         var mappedUser = new User();
         mappedUser.setEmail("teste@email.com");
@@ -53,9 +55,7 @@ class AuthServiceTest {
         assertThat(result).isEqualTo(mappedUser);
 
         verify(userValidator).validateUser(request);
-
-        var eventCaptor = ArgumentCaptor.forClass(UserRegisteredEvent.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().userId()).isEqualTo(mappedUser.getId());
+        verify(emailVerificationTokenService).generateTokenAndSendEmail(mappedUser);
+        verify(eventPublisher).publishEvent(new UserRegisteredEvent(mappedUser.getId()));
     }
 }

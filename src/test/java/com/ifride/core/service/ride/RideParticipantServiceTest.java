@@ -6,12 +6,11 @@ import static org.mockito.Mockito.*;
 
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.service.UserService;
+import com.ifride.core.chat.model.entity.Conversation;
+import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.entity.Vehicle;
 import com.ifride.core.driver.model.enums.CnhCategory;
-import com.ifride.core.events.ride.models.RideParticipationAcceptedEvent;
-import com.ifride.core.events.ride.models.RideParticipationCancelledEvent;
-import com.ifride.core.events.ride.models.RideParticipationRejectedEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.RideParticipant;
@@ -24,6 +23,8 @@ import com.ifride.core.ride.service.RideService;
 import com.ifride.core.ride.service.validators.RideParticipantValidator;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,7 +34,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class RideParticipantServiceTest {
@@ -48,11 +48,11 @@ class RideParticipantServiceTest {
     private RideParticipantValidator rideValidator;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
-    @Mock
     private RideMapper mapper;
     @Mock
     private UserService userService;
+    @Mock
+    private ConversationService conversationService;
 
     @InjectMocks
     private RideParticipantService service;
@@ -65,13 +65,16 @@ class RideParticipantServiceTest {
     void setUp() {
         passenger = new User();
         passenger.setId("passenger-1");
+        passenger.setName("Passageiro Teste");
         passenger.setCpfEncrypted("36900423051");
 
         User driverUser = new User();
         driverUser.setId("driver-1");
+        driverUser.setName("Motorista Teste");
 
 
         Driver driver = new Driver();
+        driver.setId("driver-1");
         driver.setUser(driverUser);
         driver.setCnhCategory(CnhCategory.B);
 
@@ -86,6 +89,7 @@ class RideParticipantServiceTest {
         ride.setDriver(driver);
         ride.setRideStatus(RideStatus.SCHEDULED);
         ride.setVehicle(vehicle);
+        ride.setDepartureTime(Instant.now().plus(2, ChronoUnit.HOURS));
 
         participant = new RideParticipant();
         participant.setId("part-1");
@@ -140,7 +144,15 @@ class RideParticipantServiceTest {
             assertEquals(ParticipantStatus.ACCEPTED, participant.getParticipantStatus());
             verify(rideService).decrementAvailableSeats(ride);
             verify(rideService, never()).updateStatus(anyString(), any());
-            verify(eventPublisher).publishEvent(any(RideParticipationAcceptedEvent.class));
+            verify(repository).rejectOverlappingRequests(
+                    eq("passenger-1"),
+                    eq("ride-1"),
+                    eq(ride.getDepartureTime().minus(1, ChronoUnit.HOURS)),
+                    eq(ride.getDepartureTime().plus(1, ChronoUnit.HOURS))
+            );
+            verify(conversationService).createIfAbsent(
+                    "ride-1", "driver-1", "Motorista Teste", "passenger-1", "Passageiro Teste"
+            );
         }
 
         @Test
@@ -170,7 +182,6 @@ class RideParticipantServiceTest {
 
             assertEquals(ParticipantStatus.REJECTED, participant.getParticipantStatus());
             verify(rideValidator).validateRejection(participant, "driver-1");
-            verify(eventPublisher).publishEvent(any(RideParticipationRejectedEvent.class));
         }
     }
 
@@ -183,12 +194,16 @@ class RideParticipantServiceTest {
         void shouldCancelAndReturnSeatIfAccepted() {
             participant.setParticipantStatus(ParticipantStatus.ACCEPTED);
             when(repository.findById("part-1")).thenReturn(Optional.of(participant));
+            var conversation = new Conversation();
+            when(conversationService.getConversationByRideAndPassenger("ride-1", "passenger-1"))
+                    .thenReturn(conversation);
 
             service.cancelParticipation("part-1", "passenger-1");
 
             assertEquals(ParticipantStatus.CANCELLED, participant.getParticipantStatus());
+            assertTrue(conversation.isBlocked());
             verify(rideService).incrementAvailableSeats(ride);
-            verify(eventPublisher).publishEvent(any(RideParticipationCancelledEvent.class));
+            verify(conversationService).save(conversation);
         }
 
         @Test
@@ -197,6 +212,8 @@ class RideParticipantServiceTest {
             participant.setParticipantStatus(ParticipantStatus.ACCEPTED);
             ride.setRideStatus(RideStatus.FULL);
             when(repository.findById("part-1")).thenReturn(Optional.of(participant));
+            when(conversationService.getConversationByRideAndPassenger("ride-1", "passenger-1"))
+                    .thenReturn(new Conversation());
 
             service.cancelParticipation("part-1", "passenger-1");
 
@@ -212,6 +229,7 @@ class RideParticipantServiceTest {
             service.cancelParticipation("part-1", "passenger-1");
 
             verify(rideService, never()).incrementAvailableSeats(any());
+            verifyNoInteractions(conversationService);
         }
     }
 
