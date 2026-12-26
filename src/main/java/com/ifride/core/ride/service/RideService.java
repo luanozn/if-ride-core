@@ -18,9 +18,9 @@ import com.ifride.core.ride.service.validators.RideValidator;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.shared.utils.DateTimeUtils;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+@Log4j2
 @Service
 @RequiredArgsConstructor
 public class RideService {
@@ -164,8 +165,12 @@ public class RideService {
 
     private void createNextRecurrencyIfNeeded(Ride ride) {
         if (ride.isRecurrent()) {
-            var request = RideRequestDTO.fromRideForRecurrency(ride);
-            createRide(ride.getDriver().getId(), request);
+            try {
+                var request = RideRequestDTO.fromRideForRecurrency(ride);
+                createRide(ride.getDriver().getId(), request);
+            } catch (Exception e) {
+                log.warn("Falha ao criar recorrência para a carona {}. Cancelamento/finalização prossegue.", ride.getId(), e);
+            }
         }
     }
 

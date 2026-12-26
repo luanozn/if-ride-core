@@ -16,6 +16,7 @@ import com.ifride.core.ride.model.enums.RideStatus;
 import com.ifride.core.ride.repository.RideParticipantRepository;
 import com.ifride.core.ride.repository.RideRepository;
 import com.ifride.core.shared.config.LocalEmailService;
+import com.ifride.core.shared.services.RandomizedEncryptorService;
 import com.ifride.core.shared.test.BaseIT;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +51,7 @@ class RideLifecycleIT extends BaseIT {
     @Autowired private RideParticipantRepository participantRepository;
     @Autowired private ConversationRepository conversationRepository;
     @Autowired private LocalEmailService localEmailService;
+    @Autowired private RandomizedEncryptorService randomizedCrypto;
 
     private Vehicle vehicle;
     private String driverToken;
@@ -341,6 +343,299 @@ class RideLifecycleIT extends BaseIT {
             then(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             then(response.getBody()).contains("Campus Central");
             then(response.getBody()).doesNotContain("Shopping");
+        }
+    }
+
+    @Nested
+    @DisplayName("Criptografia de Dados em Repouso")
+    class DataAtRestEncryption {
+
+        @Test
+        @DisplayName("Deve armazenar placa do veículo cifrada no banco e devolvê-la em texto plano via API")
+        void shouldStoreVehiclePlateEncryptedAndReturnPlaintext() {
+            String rawPlate = jdbcTemplate.queryForObject(
+                    "SELECT plate_encrypted FROM vehicles WHERE id = ?",
+                    String.class, vehicle.getId());
+            then(rawPlate).isNotNull();
+            then(rawPlate).isNotEqualTo("ABC1D23");
+            then(crypto.decrypt(rawPlate)).isEqualTo("ABC1D23");
+
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(2, ChronoUnit.HOURS), 2, BigDecimal.ZERO, false, null, null);
+            var createResponse = rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class);
+
+            then(Objects.requireNonNull(createResponse.getBody()).vehicle().plate())
+                    .isEqualTo("ABC1D23");
+        }
+
+        @Test
+        @DisplayName("Deve armazenar pontos de embarque cifrados no banco e devolvê-los em texto plano via API")
+        void shouldStorePickupPointsEncryptedAndReturnPlaintext() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B",
+                    List.of("Bloco B", "Portaria 1"),
+                    Instant.now().plus(2, ChronoUnit.HOURS), 2, BigDecimal.ZERO, false, null, null);
+
+            var createResponse = rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class);
+            String rideId = Objects.requireNonNull(createResponse.getBody()).id();
+
+            var rawPoints = jdbcTemplate.queryForList(
+                    "SELECT point_name FROM ride_pickup_points WHERE ride_id = ? ORDER BY point_order",
+                    String.class, rideId);
+            then(rawPoints).hasSize(2);
+            for (String rawPoint : rawPoints) {
+                then(rawPoint).isNotIn("Bloco B", "Portaria 1");
+                then(randomizedCrypto.decrypt(rawPoint)).isIn("Bloco B", "Portaria 1");
+            }
+
+            then(Objects.requireNonNull(createResponse.getBody()).pickupPoints())
+                    .containsExactly("Bloco B", "Portaria 1");
+        }
+
+        @Test
+        @DisplayName("Deve armazenar ponto de embarque do participante cifrado no banco e devolvê-lo em texto plano")
+        void shouldStoreParticipantPickupPointEncrypted() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B",
+                    List.of("Bloco B"),
+                    Instant.now().plus(2, ChronoUnit.HOURS), 2, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            var seatResponse = rest.exchange("/v1/rides/" + rideId + "/request-seat", HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("Bloco B"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class);
+            String participantId = Objects.requireNonNull(seatResponse.getBody()).id();
+
+            String rawPoint = jdbcTemplate.queryForObject(
+                    "SELECT pickup_point FROM ride_participants WHERE id = ?",
+                    String.class, participantId);
+            then(rawPoint).isNotEqualTo("Bloco B");
+            then(randomizedCrypto.decrypt(rawPoint)).isEqualTo("Bloco B");
+        }
+    }
+
+    @Nested
+    @DisplayName("Guards de Estado da Carona")
+    class RideStateGuards {
+
+        @Test
+        @DisplayName("Deve cancelar solicitações PENDING e preservar ACCEPTED ao iniciar a carona")
+        void shouldCancelPendingAndPreserveAcceptedOnStart() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(20, ChronoUnit.MINUTES), 3, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            String pendingId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            String acceptedId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passenger2Token)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+            rest.exchange("/v1/ride-participant/" + acceptedId + "/accept", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            then(participantRepository.findById(pendingId).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.PENDING);
+            then(participantRepository.findById(acceptedId).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.ACCEPTED);
+
+            rest.exchange("/v1/rides/" + rideId + "/start", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            then(participantRepository.findById(pendingId).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.REJECTED);
+            then(participantRepository.findById(acceptedId).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.ACCEPTED);
+        }
+
+        @Test
+        @DisplayName("Deve bloquear aceite após início da carona (participação foi auto-cancelada)")
+        void shouldBlockAcceptAfterRideStart() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(20, ChronoUnit.MINUTES), 3, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            String participantId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            rest.exchange("/v1/rides/" + rideId + "/start", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            var acceptResponse = rest.exchange("/v1/ride-participant/" + participantId + "/accept",
+                    HttpMethod.PATCH, new HttpEntity<>(createHeaders(driverToken)), Void.class);
+            then(acceptResponse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        }
+
+        @Test
+        @DisplayName("Deve rejeitar cancelamento de participação após início da carona")
+        void shouldRejectCancelParticipationAfterRideStart() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(20, ChronoUnit.MINUTES), 3, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            String participantId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            rest.exchange("/v1/ride-participant/" + participantId + "/accept", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            rest.exchange("/v1/rides/" + rideId + "/start", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            var cancelResponse = rest.exchange("/v1/ride-participant/" + participantId + "/cancel",
+                    HttpMethod.PATCH, new HttpEntity<>(createHeaders(passengerToken)), Void.class);
+            then(cancelResponse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        }
+    }
+
+    @Nested
+    @DisplayName("Ciclo de Vida do Chat")
+    class ChatLifecycle {
+
+        @Test
+        @DisplayName("Deve bloquear o chat quando a carona é finalizada")
+        void shouldBlockChatWhenRideFinishes() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(20, ChronoUnit.MINUTES), 3, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            String participantId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            rest.exchange("/v1/ride-participant/" + participantId + "/accept", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            var beforeFinish = conversationRepository.findByRideId(rideId);
+            then(beforeFinish).isNotEmpty();
+            then(beforeFinish.get(0).isBlocked()).isFalse();
+
+            rest.exchange("/v1/rides/" + rideId + "/start", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+            rest.exchange("/v1/rides/" + rideId + "/finish", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            var afterFinish = conversationRepository.findByRideId(rideId);
+            then(afterFinish.get(0).isBlocked()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Deve bloquear o chat quando o passageiro cancela participação aceita")
+        void shouldBlockChatWhenAcceptedParticipationCancelled() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(2, ChronoUnit.HOURS), 3, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            String participantId = Objects.requireNonNull(rest.exchange("/v1/rides/" + rideId + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            rest.exchange("/v1/ride-participant/" + participantId + "/accept", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            var beforeCancel = conversationRepository.findByRideId(rideId);
+            then(beforeCancel).isNotEmpty();
+            then(beforeCancel.get(0).isBlocked()).isFalse();
+
+            rest.exchange("/v1/ride-participant/" + participantId + "/cancel", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(passengerToken)), Void.class);
+
+            var afterCancel = conversationRepository.findByRideId(rideId);
+            then(afterCancel.get(0).isBlocked()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("Rejeição de Solicitações Sobrepostas")
+    class OverlappingRequests {
+
+        @Test
+        @DisplayName("Deve rejeitar PENDING em carona conflitante quando outra é aceita sequencialmente")
+        void shouldRejectPendingInOverlappingRideWhenAccepted() {
+            User driver2User = createUser("driver2-" + UUID.randomUUID() + "@ifride.com", Role.DRIVER);
+            Driver driver2 = createDriverTo(driver2User);
+            Vehicle vehicle2 = new Vehicle();
+            vehicle2.setOwner(driver2);
+            vehicle2.setModel("Hyundai HB20");
+            vehicle2.setPlateEncrypted(crypto.encrypt("XYZ9K88"));
+            vehicle2.setCapacity(4);
+            vehicleRepository.save(vehicle2);
+            String driver2Token = getToken(driver2User.getEmail());
+
+            Instant baseDeparture = Instant.now().plus(2, ChronoUnit.HOURS);
+
+            String ride1Id = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(new RideRequestDTO(vehicle.getId(), "A", "B", List.of("Ponto A"),
+                            baseDeparture, 3, BigDecimal.TEN, false, null, null),
+                            createHeaders(driverToken)), RideResponseDTO.class).getBody()).id();
+
+            String ride2Id = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(new RideRequestDTO(vehicle2.getId(), "A", "B", List.of("Ponto B"),
+                            baseDeparture.plus(30, ChronoUnit.MINUTES), 3, BigDecimal.TEN, false, null, null),
+                            createHeaders(driver2Token)), RideResponseDTO.class).getBody()).id();
+
+            String participant1Id = Objects.requireNonNull(rest.exchange("/v1/rides/" + ride1Id + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("Ponto A"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+            String participant2Id = Objects.requireNonNull(rest.exchange("/v1/rides/" + ride2Id + "/request-seat",
+                    HttpMethod.POST,
+                    new HttpEntity<>(new RideParticipantRequestDTO("Ponto B"), createHeaders(passengerToken)),
+                    RideParticipantResponseDTO.class).getBody()).id();
+
+            then(participantRepository.findById(participant1Id).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.PENDING);
+            then(participantRepository.findById(participant2Id).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.PENDING);
+
+            rest.exchange("/v1/ride-participant/" + participant1Id + "/accept", HttpMethod.PATCH,
+                    new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            then(participantRepository.findById(participant1Id).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.ACCEPTED);
+            then(participantRepository.findById(participant2Id).orElseThrow().getParticipantStatus())
+                    .isEqualTo(ParticipantStatus.REJECTED);
+        }
+    }
+
+    @Nested
+    @DisplayName("Guards de Recorrência")
+    class RecurrenceGuards {
+
+        @Test
+        @DisplayName("Deve rejeitar desativação de recorrência em carona não recorrente")
+        void shouldRejectDisableRecurrenceOnNonRecurrentRide() {
+            var rideRequest = new RideRequestDTO(vehicle.getId(), "A", "B", List.of(),
+                    Instant.now().plus(2, ChronoUnit.HOURS), 2, BigDecimal.ZERO, false, null, null);
+            String rideId = Objects.requireNonNull(rest.exchange("/v1/rides", HttpMethod.POST,
+                            new HttpEntity<>(rideRequest, createHeaders(driverToken)), RideResponseDTO.class)
+                    .getBody()).id();
+
+            var response = rest.exchange("/v1/rides/" + rideId + "/disable-recurrence",
+                    HttpMethod.PATCH, new HttpEntity<>(createHeaders(driverToken)), Void.class);
+
+            then(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         }
     }
 }

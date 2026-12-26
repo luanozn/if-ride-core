@@ -5,6 +5,7 @@ import com.ifride.core.ride.model.enums.RideStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +36,19 @@ public interface RideRepository extends JpaRepository<Ride, String>, JpaSpecific
     boolean existsOverlap(@Param("driverId") String driverId,
                           @Param("startTime") Instant startTime,
                           @Param("endTime") Instant endTime);
+
+    @Query("""
+        SELECT r FROM Ride r
+        WHERE r.driver.id = :driverId
+        AND r.status = 'ACTIVE'
+        AND r.isRecurrent = true
+        AND r.rideStatus IN (
+            com.ifride.core.ride.model.enums.RideStatus.SCHEDULED,
+            com.ifride.core.ride.model.enums.RideStatus.FULL,
+            com.ifride.core.ride.model.enums.RideStatus.IN_PROGRESS
+        )
+    """)
+    List<Ride> findActiveRecurrentsByDriver(@Param("driverId") String driverId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
