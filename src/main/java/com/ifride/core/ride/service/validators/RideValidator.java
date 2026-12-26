@@ -1,5 +1,7 @@
 package com.ifride.core.ride.service.validators;
 
+import static java.time.ZoneOffset.*;
+
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.entity.Vehicle;
@@ -11,8 +13,14 @@ import com.ifride.core.shared.exceptions.api.BadRequestException;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.utils.DateTimeUtils;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -63,6 +71,43 @@ public class RideValidator {
         if (rideRepository.existsOverlap(driver.getId(), start, end)) {
             throw new ConflictException("Conflito de Horário! Você já possui uma carona agendada próxima a este horário.");
         }
+
+        List<Ride> recurrents = rideRepository.findActiveRecurrentsByDriver(driver.getId());
+        for (Ride recurrent : recurrents) {
+            if (matchesRecurrentPattern(recurrent, newDeparture)) {
+                throw new ConflictException(
+                        "Conflito de Horário com sua recorrência de %s às %s. " +
+                                "Desative a recorrência ou ajuste o horário antes de criar esta carona.",
+                        recurrent.getRecurrentDay(),
+                        recurrent.getRecurrencyDeparture()
+                );
+            }
+        }
+    }
+
+    private boolean matchesRecurrentPattern(Ride recurrent, Instant candidate) {
+        ZoneId zone = UTC;
+        LocalDate candidateDate = candidate.atZone(zone).toLocalDate();
+        LocalTime candidateTime = candidate.atZone(zone).toLocalTime();
+        DayOfWeek candidateDow = candidateDate.getDayOfWeek();
+
+        DayOfWeek recurrentDow = recurrent.getRecurrentDay();
+        long recurrentSec = recurrent.getRecurrencyDeparture().toSecondOfDay();
+        long candidateSec = candidateTime.toSecondOfDay();
+
+        if (candidateDow == recurrentDow) {
+            return Math.abs(candidateSec - recurrentSec) < 3600;
+        }
+
+        if (candidateDow == recurrentDow.plus(1)) {
+            return (86400 + candidateSec) - recurrentSec < 3600;
+        }
+
+        if (candidateDow == recurrentDow.minus(1)) {
+            return (86400 + recurrentSec) - candidateSec < 3600;
+        }
+
+        return false;
     }
 
     private void checkDepartureTime(RideRequestDTO rideRequest) {
