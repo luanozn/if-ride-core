@@ -4,7 +4,6 @@ import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.repository.UserRepository;
 import com.ifride.core.auth.service.UserService;
 import com.ifride.core.auth.utils.UserValidator;
-import com.ifride.core.events.user.model.UserDeletedEvent;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import com.ifride.core.shared.services.DeterministicEncryptorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -42,7 +40,7 @@ class UserServiceTest {
     DeterministicEncryptorService crypto;
 
     @Mock
-    ApplicationEventPublisher eventPublisher;
+    UserDataCleanupService userDataCleanupService;
 
     @InjectMocks
     UserService userService;
@@ -95,9 +93,9 @@ class UserServiceTest {
             userService.deleteAccount(user);
 
             verify(crypto).encrypt(USER_ID);
-            var inOrder = inOrder(repository, eventPublisher);
+            var inOrder = inOrder(repository, userDataCleanupService);
             inOrder.verify(repository).saveAndFlush(user);
-            inOrder.verify(eventPublisher).publishEvent(new UserDeletedEvent(USER_ID));
+            inOrder.verify(userDataCleanupService).cleanup(USER_ID);
             inOrder.verify(repository).delete(user);
 
             assertThat(user)

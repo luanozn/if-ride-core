@@ -3,9 +3,7 @@ package com.ifride.core.ride.service;
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.service.UserService;
-import com.ifride.core.events.ride.models.RideParticipationAcceptedEvent;
-import com.ifride.core.events.ride.models.RideParticipationCancelledEvent;
-import com.ifride.core.events.ride.models.RideParticipationRejectedEvent;
+import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.RideParticipant;
@@ -18,12 +16,12 @@ import com.ifride.core.ride.service.validators.RideParticipantValidator;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,7 +35,7 @@ public class RideParticipantService {
     private final RideParticipantRepository repository;
     private final RideService rideService;
     private final RideParticipantValidator rideValidator;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ConversationService conversationService;
     private final UserService userService;
 
     @Transactional
@@ -83,14 +81,10 @@ public class RideParticipantService {
             rideService.updateStatus(rideId, RideStatus.FULL);
         }
 
-        eventPublisher.publishEvent(new RideParticipationAcceptedEvent(
-                passengerId,
-                passengerName,
-                rideId,
-                rideDriverId,
-                driverName,
-                departureTime
-        ));
+        Instant startTime = departureTime.minus(1, ChronoUnit.HOURS);
+        Instant endTime = departureTime.plus(1, ChronoUnit.HOURS);
+        repository.rejectOverlappingRequests(passengerId, rideId, startTime, endTime);
+        conversationService.createIfAbsent(rideId, rideDriverId, driverName, passengerId, passengerName);
     }
 
     @Transactional
@@ -102,7 +96,6 @@ public class RideParticipantService {
         participant.setParticipantStatus(ParticipantStatus.REJECTED);
         repository.save(participant);
 
-        eventPublisher.publishEvent(new RideParticipationRejectedEvent(participant.getPassenger().getId(), participant.getRide().getId()));
     }
 
     @Transactional
@@ -123,12 +116,14 @@ public class RideParticipantService {
         participant.setParticipantStatus(ParticipantStatus.CANCELLED);
         repository.save(participant);
 
-        eventPublisher.publishEvent(new RideParticipationCancelledEvent(
-                participant.getRide().getDriver().getId(),
-                participant.getRide().getId(),
-                participant.getPassenger().getId(),
-                wasAccepted
-        ));
+        if (wasAccepted) {
+            var conversation = conversationService.getConversationByRideAndPassenger(
+                    participant.getRide().getId(),
+                    participant.getPassenger().getId()
+            );
+            conversation.setBlocked(true);
+            conversationService.save(conversation);
+        }
     }
 
     public Page<RideParticipantResponseDTO> findBy(User author, String rideId, List<ParticipantStatus> statuses, Pageable pageable) {

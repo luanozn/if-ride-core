@@ -1,12 +1,13 @@
 package com.ifride.core.service.ride.service;
 
 import com.ifride.core.auth.model.entity.User;
+import com.ifride.core.chat.service.ConversationService;
 import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.entity.Vehicle;
 import com.ifride.core.driver.model.enums.CnhCategory;
 import com.ifride.core.driver.service.DriverService;
 import com.ifride.core.driver.service.VehicleService;
-import com.ifride.core.events.ride.models.RideFinishedEvent;
+import com.ifride.core.events.ride.models.RideCancelledEvent;
 import com.ifride.core.ride.model.Ride;
 import com.ifride.core.ride.model.RideMapper;
 import com.ifride.core.ride.model.dto.RideRequestDTO;
@@ -48,12 +49,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.inOrder;
 
 @ExtendWith(MockitoExtension.class)
 class RideServiceTest {
 
     @Mock private RideRepository repository;
     @Mock private RideParticipantRepository participantRepository;
+    @Mock private ConversationService conversationService;
     @Mock private DriverService driverService;
     @Mock private VehicleService vehicleService;
     @Mock private RideValidator validator;
@@ -244,8 +247,8 @@ class RideServiceTest {
         }
 
         @Test
-        @DisplayName("Deve mudar o status e disparar evento assíncrono ao finalizar a carona")
-        void shouldFinishRideAndPublishEvent() {
+        @DisplayName("Deve finalizar a carona e bloquear as conversas na mesma operação")
+        void shouldFinishRideAndBlockChats() {
             ride.setRideStatus(RideStatus.IN_PROGRESS);
             given(repository.findById("r1")).willReturn(Optional.of(ride));
 
@@ -253,7 +256,26 @@ class RideServiceTest {
 
             verify(validator).validateRideUpdate(ride, driverUser, RideStatus.FINISHED);
             verify(repository).updateStatus("r1", RideStatus.FINISHED);
-            verify(eventPublisher).publishEvent(any(RideFinishedEvent.class));
+            verify(conversationService).blockConversationsForRide("r1");
+            verifyNoInteractions(eventPublisher);
+        }
+
+        @Test
+        @DisplayName("Deve cancelar a carona e bloquear conversas antes de publicar e-mails")
+        void shouldCancelRideAndBlockChats() {
+            given(repository.findByIdForUpdate("r1")).willReturn(Optional.of(ride));
+            given(participantRepository.findByRideIdAndParticipantStatusIn(
+                    eq("r1"), any(), any(Pageable.class)
+            )).willReturn(new PageImpl<>(List.of()));
+
+            service.cancelRide("r1", driverUser);
+
+            verify(validator).validateRideCancellation(ride, driverUser);
+            verify(repository).updateStatus("r1", RideStatus.CANCELLED);
+            verify(participantRepository).cancelAllActiveParticipantsByRideId("r1");
+            var inOrder = inOrder(conversationService, eventPublisher);
+            inOrder.verify(conversationService).blockConversationsForRide("r1");
+            inOrder.verify(eventPublisher).publishEvent(new RideCancelledEvent("r1", List.of(), "A", "B"));
         }
     }
 
