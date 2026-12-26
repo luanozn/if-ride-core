@@ -450,7 +450,7 @@ class RideLifecycleIT extends BaseIT {
                     new HttpEntity<>(createHeaders(driverToken)), Void.class);
 
             then(participantRepository.findById(pendingId).orElseThrow().getParticipantStatus())
-                    .isEqualTo(ParticipantStatus.CANCELLED);
+                    .isEqualTo(ParticipantStatus.REJECTED);
             then(participantRepository.findById(acceptedId).orElseThrow().getParticipantStatus())
                     .isEqualTo(ParticipantStatus.ACCEPTED);
         }

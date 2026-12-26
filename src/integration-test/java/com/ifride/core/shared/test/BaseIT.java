@@ -7,6 +7,7 @@ import com.ifride.core.auth.model.enums.Role;
 import com.ifride.core.auth.repository.UserRepository;
 import com.ifride.core.driver.model.entity.Driver;
 import com.ifride.core.driver.model.enums.CnhCategory;
+import com.ifride.core.shared.rate_limit.RateLimitService;
 import com.ifride.core.shared.services.DeterministicEncryptorService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,9 +46,13 @@ public abstract class BaseIT extends IntegrationTest {
     @Autowired
     protected TransactionTemplate transactionTemplate;
 
+    @Autowired
+    protected RateLimitService rateLimitService;
+
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.execute("TRUNCATE TABLE users, drivers, vehicles, rides, ride_participants, driver_applications, tokens, audit_logs CASCADE");
+        rateLimitService.clearAll();
     }
 
     protected User createUser(Role role) {
