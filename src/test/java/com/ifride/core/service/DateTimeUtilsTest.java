@@ -9,11 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.threeten.extra.MutableClock;
 
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneOffset;
+import java.time.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,6 +19,7 @@ class DateTimeUtilsTest {
     private MutableClock clock;
 
     private static final Instant FIXED_NOW = Instant.parse("2026-10-30T12:00:00Z");
+    private static final ZoneId APP_ZONE = ZoneId.of("America/Sao_Paulo");
 
     @BeforeEach
     void setUp() {
@@ -48,15 +45,15 @@ class DateTimeUtilsTest {
         @Test
         @DisplayName("Deve calcular para a próxima semana se o dia for hoje mas o horário já passou")
         void shouldCalculateNextWeekIfTimePassedToday() {
-            var pastTime = LocalTime.of(10, 0);
+            var pastTime = LocalTime.of(8, 0);
 
             var request = new RideRequestDTO("v1", "A", "B", null, null, 3, BigDecimal.TEN, true, DayOfWeek.FRIDAY, pastTime);
 
             Instant result = dateTimeUtils.getDepartureTime(request);
 
             LocalDate expectedDate = LocalDate.of(2026, 11, 6);
-            assertThat(result.atZone(ZoneOffset.UTC).toLocalDate()).isEqualTo(expectedDate);
-            assertThat(result.atZone(ZoneOffset.UTC).toLocalTime()).isEqualTo(pastTime);
+            assertThat(result.atZone(APP_ZONE).toLocalDate()).isEqualTo(expectedDate);
+            assertThat(result.atZone(APP_ZONE).toLocalTime()).isEqualTo(pastTime);
         }
 
         @Test
@@ -69,8 +66,8 @@ class DateTimeUtilsTest {
             Instant result = dateTimeUtils.getDepartureTime(request);
 
             LocalDate expectedDate = LocalDate.of(2026, 10, 30);
-            assertThat(result.atZone(ZoneOffset.UTC).toLocalDate()).isEqualTo(expectedDate);
-            assertThat(result.atZone(ZoneOffset.UTC).toLocalTime()).isEqualTo(futureTime);
+            assertThat(result.atZone( APP_ZONE).toLocalDate()).isEqualTo(expectedDate);
+            assertThat(result.atZone(APP_ZONE).toLocalTime()).isEqualTo(futureTime);
         }
 
         @Test
@@ -82,7 +79,7 @@ class DateTimeUtilsTest {
             Instant result = dateTimeUtils.getDepartureTime(request);
 
             LocalDate expectedDate = LocalDate.of(2026, 11, 2); // Segunda-feira seguinte
-            assertThat(result.atZone(ZoneOffset.UTC).toLocalDate()).isEqualTo(expectedDate);
+            assertThat(result.atZone(APP_ZONE).toLocalDate()).isEqualTo(expectedDate);
         }
     }
 }

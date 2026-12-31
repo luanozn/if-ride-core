@@ -124,11 +124,12 @@ class AdminUserServiceTest {
 
             given(userService.findById(targetId)).willReturn(targetUser);
 
-            adminUserService.delete(targetId, author);
+            adminUserService.delete(targetId, author, "ip-address");
 
             verify(adminValidator).validateNotSelfDeletion(targetId, author);
             verify(userService).findById(targetId);
             verify(userService).deleteAccount(targetUser);
+            verify(auditLogService).logAction(any(), any(), any(), any(), any());
         }
 
         @Test
@@ -139,7 +140,7 @@ class AdminUserServiceTest {
             willThrow(new ForbiddenException("Você não pode deletar seu próprio usuário"))
                     .given(adminValidator).validateNotSelfDeletion(targetId, author);
 
-            assertThatThrownBy(() -> adminUserService.delete(targetId, author))
+            assertThatThrownBy(() -> adminUserService.delete(targetId, author, "id-address"))
                     .isInstanceOf(ForbiddenException.class);
 
             verify(userService, org.mockito.Mockito.never()).findById(any());

@@ -104,8 +104,8 @@ public class AdminController {
             @ApiResponse(responseCode = "404", description = "Administrador não encontrado pelo ID informado.")
     })
     @DeleteMapping("/{administratorId}")
-    public void delete(@AuthenticationPrincipal User author, @PathVariable String administratorId) {
-        adminService.delete(administratorId, author);
+    public void delete(@AuthenticationPrincipal User author, @PathVariable String administratorId, HttpServletRequest request) {
+        adminService.delete(administratorId, author, HttpRequestUtils.getClientIp(request));
     }
 
     @Operation(

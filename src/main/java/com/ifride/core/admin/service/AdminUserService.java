@@ -65,10 +65,18 @@ public class AdminUserService {
         return this.userService.findAll(Role.ADMIN, search, pageable);
     }
 
-    public void delete(String administratorId, User author) {
+    public void delete(String administratorId, User author, String authorIpAddress) {
         adminValidator.validateNotSelfDeletion(administratorId, author);
 
         User user = userService.findById(administratorId);
         userService.deleteAccount(user);
+
+        auditLogService.logAction(
+                AuditAction.DELETE,
+                administratorId,
+                TargetType.ADMIN,
+                author.getId(),
+                authorIpAddress
+        );
     }
 }

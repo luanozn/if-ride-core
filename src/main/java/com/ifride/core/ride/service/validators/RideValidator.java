@@ -1,6 +1,5 @@
 package com.ifride.core.ride.service.validators;
 
-import static java.time.ZoneOffset.*;
 
 import com.ifride.core.auth.model.entity.User;
 import com.ifride.core.driver.model.entity.Driver;
@@ -86,27 +85,28 @@ public class RideValidator {
     }
 
     private boolean matchesRecurrentPattern(Ride recurrent, Instant candidate) {
-        ZoneId zone = UTC;
+        ZoneId zone = ZoneOffset.UTC;
+
+        LocalDate recurrentDate = recurrent.getDepartureTime().atZone(zone).toLocalDate();
+        LocalTime recurrentTime = recurrent.getDepartureTime().atZone(zone).toLocalTime();
+        DayOfWeek recurrentDow = recurrentDate.getDayOfWeek();
+
         LocalDate candidateDate = candidate.atZone(zone).toLocalDate();
         LocalTime candidateTime = candidate.atZone(zone).toLocalTime();
         DayOfWeek candidateDow = candidateDate.getDayOfWeek();
 
-        DayOfWeek recurrentDow = recurrent.getRecurrentDay();
-        long recurrentSec = recurrent.getRecurrencyDeparture().toSecondOfDay();
+        long recurrentSec = recurrentTime.toSecondOfDay();
         long candidateSec = candidateTime.toSecondOfDay();
 
         if (candidateDow == recurrentDow) {
             return Math.abs(candidateSec - recurrentSec) < 3600;
         }
-
         if (candidateDow == recurrentDow.plus(1)) {
             return (86400 + candidateSec) - recurrentSec < 3600;
         }
-
         if (candidateDow == recurrentDow.minus(1)) {
             return (86400 + recurrentSec) - candidateSec < 3600;
         }
-
         return false;
     }
 

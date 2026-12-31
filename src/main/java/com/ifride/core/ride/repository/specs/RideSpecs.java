@@ -1,9 +1,9 @@
 package com.ifride.core.ride.repository.specs;
 
-
 import com.ifride.core.ride.model.Ride;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 import com.ifride.core.ride.model.enums.RideStatus;
 import com.ifride.core.shared.model.enums.Status;
@@ -16,10 +16,10 @@ public class RideSpecs {
                 .and(activeOnly())
                 .and(statusIn(List.of(RideStatus.SCHEDULED, RideStatus.FULL)));
 
-        if(origin != null && !origin.isBlank()) {
+        if (origin != null && !origin.isBlank()) {
             spec = spec.and(origin(origin));
         }
-        if(destination != null && !destination.isBlank()) {
+        if (destination != null && !destination.isBlank()) {
             spec = spec.and(destination(destination));
         }
 
@@ -29,11 +29,13 @@ public class RideSpecs {
     }
 
     private static Specification<Ride> origin(String origin) {
-        return (root, query, cb) -> cb.like(root.get("origin"), "%" + origin + "%");
+        String pattern = origin.toLowerCase(Locale.ROOT) + "%";
+        return (root, query, cb) -> cb.like(cb.lower(root.get("origin")), pattern);
     }
 
     private static Specification<Ride> destination(String destination) {
-        return (root, query, cb) -> cb.like(root.get("destination"), "%" + destination + "%");
+        String pattern = destination.toLowerCase(Locale.ROOT) + "%";
+        return (root, query, cb) -> cb.like(cb.lower(root.get("destination")), pattern);
     }
 
     private static Specification<Ride> includeFull(boolean includeFull) {
