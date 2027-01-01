@@ -79,7 +79,10 @@ public interface RideRepository extends JpaRepository<Ride, String>, JpaSpecific
     WHERE r.driver.id = :driverId
     AND r.status = 'ACTIVE'
     AND (
-        r.isRecurrent = true
+        (r.isRecurrent = true AND r.rideStatus IN (
+                                com.ifride.core.ride.model.enums.RideStatus.SCHEDULED,
+                                com.ifride.core.ride.model.enums.RideStatus.FULL
+                            ))
         OR r.rideStatus = com.ifride.core.ride.model.enums.RideStatus.IN_PROGRESS
         OR (
             r.rideStatus IN (

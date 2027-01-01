@@ -17,7 +17,6 @@ import com.ifride.core.ride.repository.specs.RideSpecs;
 import com.ifride.core.ride.service.validators.RideValidator;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.NotFoundException;
-import com.ifride.core.shared.utils.DateTimeUtils;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.extern.log4j.Log4j2;
@@ -42,7 +41,6 @@ public class RideService {
     private final RideMapper mapper;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
-    private final DateTimeUtils dateTimeUtils;
 
     @Transactional
     public RideResponseDTO createRide(String driverId, RideRequestDTO rideRequestDTO) {
@@ -112,9 +110,16 @@ public class RideService {
         Ride ride = findById(rideId);
         rideValidator.validateRideUpdate(ride, requester,RideStatus.FINISHED);
 
+        var driverId = ride.getDriver().getId();
+        var nextRecurrencyRequest = ride.isRecurrent()
+                ? RideRequestDTO.fromRideForRecurrency(ride)
+                : null;
+
         updateStatus(rideId, RideStatus.FINISHED);
         conversationService.blockConversationsForRide(rideId);
-        createNextRecurrencyIfNeeded(ride);
+        if(nextRecurrencyRequest != null) {
+            createNextRecurrencyIfNeeded(rideId, driverId, nextRecurrencyRequest);
+        }
     }
 
     @Transactional
@@ -155,21 +160,28 @@ public class RideService {
                 .map(p -> p.getPassenger().getEmail())
                 .toList();
 
+        String driverId = ride.getDriver().getId();
+        var nextRecurrencyRequest = ride.isRecurrent()
+                ? RideRequestDTO.fromRideForRecurrency(ride)
+                : null;
+
         updateStatus(rideId, RideStatus.CANCELLED);
         rideParticipantRepository.cancelAllActiveParticipantsByRideId(rideId);
         conversationService.blockConversationsForRide(rideId);
-        createNextRecurrencyIfNeeded(ride);
+
+        if(nextRecurrencyRequest != null) {
+            createNextRecurrencyIfNeeded(rideId, driverId, nextRecurrencyRequest);
+        }
 
         eventPublisher.publishEvent(new RideCancelledEvent(rideId, emails, ride.getOrigin(), ride.getDestination()));
     }
 
-    private void createNextRecurrencyIfNeeded(Ride ride) {
-        if (ride.isRecurrent()) {
+    private void createNextRecurrencyIfNeeded(String rideId, String driverId, RideRequestDTO request) {
+        if (request.isRecurrent()) {
             try {
-                var request = RideRequestDTO.fromRideForRecurrency(ride);
-                createRide(ride.getDriver().getId(), request);
+                createRide(driverId, request);
             } catch (Exception e) {
-                log.warn("Falha ao criar recorrência para a carona {}. Cancelamento/finalização prossegue.", ride.getId(), e);
+                log.warn("Falha ao criar recorrência para a carona {}. Cancelamento/finalização prossegue.", rideId, e);
             }
         }
     }

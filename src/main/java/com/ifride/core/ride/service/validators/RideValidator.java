@@ -150,7 +150,7 @@ public class RideValidator {
 
     private void checkOwnership(Ride ride, User requester) {
         if(!ride.getDriver().getId().equals(requester.getId())) {
-            throw new ForbiddenException("Somente o motorista da carona pode iniciá-la!");
+            throw new ForbiddenException("Somente o motorista da carona pode realizar esta ação!");
         }
     }
 
