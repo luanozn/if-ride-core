@@ -12,6 +12,8 @@ import com.ifride.core.shared.exceptions.api.BadRequestException;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.utils.DateTimeUtils;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -31,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class RideValidatorTest {
@@ -40,6 +43,8 @@ class RideValidatorTest {
 
     @Mock
     private DateTimeUtils dateTimeUtils;
+    @Mock
+    private Clock clock;
 
     @InjectMocks
     private RideValidator validator;
@@ -62,6 +67,9 @@ class RideValidatorTest {
         vehicle.setId("vehicle-1");
         vehicle.setCapacity(4);
         vehicle.setOwner(driver);
+
+        lenient().when(clock.instant()).thenReturn(Instant.now());
+        lenient().when(clock.getZone()).thenReturn(ZoneOffset.UTC);
     }
 
     @Nested

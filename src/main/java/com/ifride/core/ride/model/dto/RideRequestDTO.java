@@ -11,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -59,7 +60,7 @@ public record RideRequestDTO(
                         ride.getVehicle().getId(),
                         ride.getOrigin(),
                         ride.getDestination(),
-                        ride.getPickupPoints(),
+                        ride.getPickupPoints() != null ? new ArrayList<>(ride.getPickupPoints()) : new ArrayList<>(),
                         ride.getDepartureTime().plus(7, ChronoUnit.DAYS),
                         ride.getTotalSeats(),
                         ride.getPrice(),

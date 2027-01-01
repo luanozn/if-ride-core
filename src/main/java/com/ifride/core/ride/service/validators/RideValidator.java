@@ -12,12 +12,12 @@ import com.ifride.core.shared.exceptions.api.BadRequestException;
 import com.ifride.core.shared.exceptions.api.ConflictException;
 import com.ifride.core.shared.exceptions.api.ForbiddenException;
 import com.ifride.core.shared.utils.DateTimeUtils;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +31,7 @@ public class RideValidator {
 
     private final RideRepository rideRepository;
     private final DateTimeUtils dateTimeUtils;
+    private final Clock clock;
 
     public void validateRideCancellation(Ride ride, User requester) {
         checkOwnership(ride, requester);
@@ -85,7 +86,7 @@ public class RideValidator {
     }
 
     private boolean matchesRecurrentPattern(Ride recurrent, Instant candidate) {
-        ZoneId zone = ZoneOffset.UTC;
+        ZoneId zone = clock.getZone();
 
         LocalDate recurrentDate = recurrent.getDepartureTime().atZone(zone).toLocalDate();
         LocalTime recurrentTime = recurrent.getDepartureTime().atZone(zone).toLocalTime();
@@ -112,7 +113,7 @@ public class RideValidator {
 
     private void checkDepartureTime(RideRequestDTO rideRequest) {
         Instant currentDepartureTime = dateTimeUtils.getDepartureTime(rideRequest);
-        if (currentDepartureTime.isBefore(Instant.now())) {
+        if (currentDepartureTime.isBefore(Instant.now(clock))) {
             throw new ForbiddenException("A data de partida não pode ser no passado.");
         }
     }
@@ -149,7 +150,7 @@ public class RideValidator {
 
     private void checkOwnership(Ride ride, User requester) {
         if(!ride.getDriver().getId().equals(requester.getId())) {
-            throw new BadRequestException("Somente o motorista da carona pode iniciá-la!");
+            throw new ForbiddenException("Somente o motorista da carona pode iniciá-la!");
         }
     }
 
@@ -180,7 +181,7 @@ public class RideValidator {
     }
 
     private void checkMinimumDepartureTime(Ride ride) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         Instant allowedStartTime = ride.getDepartureTime().minus(30, ChronoUnit.MINUTES);
 
         if (now.isBefore(allowedStartTime)) {

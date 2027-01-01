@@ -18,6 +18,11 @@ import com.ifride.core.ride.repository.RideRepository;
 import com.ifride.core.shared.config.LocalEmailService;
 import com.ifride.core.shared.services.RandomizedEncryptorService;
 import com.ifride.core.shared.test.BaseIT;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -209,6 +214,33 @@ class RideLifecycleIT extends BaseIT {
                         then(conversations).isNotEmpty();
                         then(conversations.get(0).isBlocked()).isTrue();
                     });
+        }
+
+        @Test
+        @DisplayName("Deve detectar conflito entre carona manual e padrão de recorrência ativa")
+        void shouldDetectConflictWithRecurrentPattern() {
+            var recurrentRequest = new RideRequestDTO(
+                    vehicle.getId(), "A", "B", List.of(),
+                    null, 3, BigDecimal.TEN, true,
+                    DayOfWeek.MONDAY, LocalTime.of(8, 0)
+            );
+            var recurrentResponse = rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(recurrentRequest, createHeaders(driverToken)), RideResponseDTO.class);
+            then(recurrentResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+            LocalDate nextMonday = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
+                    .with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+            Instant candidate = nextMonday.atTime(8, 30)
+                    .atZone(ZoneId.of("America/Sao_Paulo")).toInstant();
+
+            var manualRequest = new RideRequestDTO(
+                    vehicle.getId(), "C", "D", List.of(),
+                    candidate, 3, BigDecimal.TEN, false, null, null
+            );
+            var manualResponse = rest.exchange("/v1/rides", HttpMethod.POST,
+                    new HttpEntity<>(manualRequest, createHeaders(driverToken)), Void.class);
+
+            then(manualResponse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         }
     }
 
